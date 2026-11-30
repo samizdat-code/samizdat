@@ -228,7 +228,10 @@
                                           (when-let [n (some-> (base/arg ctx :name) str not-empty)]
                                             (str " " n)))
                              :reason (str (:result r))}})
-      (catch Throwable e (log/warn "could not journal a refused edit:" (ex-message e))))))
+      (catch Throwable e
+        ;; Best effort for a failure, never for a cancel (samizdat.cancel).
+        (when (cancel/control-signal? e) (throw e))
+        (log/warn "could not journal a refused edit:" (ex-message e))))))
 
 (defn- flow-branch? [{:keys [run-id branch]}]
   (and run-id (:id branch)))

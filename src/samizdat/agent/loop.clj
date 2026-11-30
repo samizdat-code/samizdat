@@ -1308,7 +1308,11 @@
                   :args (handoff/clip-args (:args parsed) args-chars)
                   :said (when (= "assistant" (str (:role last-m)))
                           (handoff/clip (:content last-m) said-chars))})
-                (catch Throwable _ nil))))
+                ;; A failed note must not cost the call; a cancel must stop
+                ;; it, or the tool runs after the turn was stopped.
+                (catch Throwable e
+                  (when (cancel/control-signal? e) (throw e))
+                  nil))))
         ;; Before the call the reply is answered with: that is the order it sent them.
         batched (when (and (not refusal) (seq (:dropped-calls parsed)))
                   (tools/run-batched (assoc ctx :branch branch :turn turn) parsed))
@@ -1382,7 +1386,8 @@
   "Feed the live session tally with what this turn did and how the reply
   parsed — for the process and for this branch, whose own tally is the
   number the cull and the supervisor share (RFC-012 F3). Never allowed to
-  throw: a counter must not be able to cost a turn."
+  throw a failure: a counter must not be able to cost a turn. A cancel is not
+  a failure, and swallowed here it let the turn row be journalled after it."
   [run-id branch tool result signals tokens]
   (try
     (session/observe-turn! {:tool tool
@@ -1393,7 +1398,9 @@
                             :tokens tokens
                             :branch (when (and run-id (:id branch))
                                       [run-id (:id branch)])})
-    (catch Throwable _ nil)))
+    (catch Throwable e
+      (when (cancel/control-signal? e) (throw e))
+      nil)))
 
 (defn- journal-outcome!
   "What one call produced, on record: its shell capture delivered, its
@@ -1739,7 +1746,9 @@
                                           (assoc :context-rules
                                                  {:generation turn
                                                   :ids (mapv :id (:contributions rule-context))}))})
-                  (catch Throwable _ nil)))
+                  (catch Throwable e
+                    (when (cancel/control-signal? e) (throw e))
+                    nil)))
             ;; The tool's output inside a frame it cannot close, and only
             ;; then the harness's own blocks (karamazov-o4wm.3): what the
             ;; model can trust about who is speaking is the frame, not the
