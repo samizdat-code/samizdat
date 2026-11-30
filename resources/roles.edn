@@ -213,8 +213,11 @@
  {:doc "One worker on one task in a fresh context. Writes the work, runs it, and
         ends with RESULT, NOTES, NEXT and STATUS sections in done's answer. No board,
         plan, memory or harness tools: the manager owns the tasks and the ledger."
+  ;; `eval`, where the project has a REPL (karamazov-zheb): run 15c5e038's
+  ;; worker could only check a Jolt fix from a fresh shell process. Under
+  ;; :eval :mode :off the tool is refused and its documentation left out.
   :tools #{"read_file" "read_digest" "grep" "code_search" "glob" "write_file" "edit_file" "patch"
-           "shell" "jobs" "run_check" "done" "give_up"}
+           "shell" "jobs" "eval" "run_check" "done" "give_up"}
   :prompt "roles/solver"
   :frame "solver-frame"
   :sees #{:problem :plan :notes :current-work :task}}

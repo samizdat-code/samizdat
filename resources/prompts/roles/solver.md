@@ -6,7 +6,9 @@ useful, but if your task is to try a different approach, write it fresh rather t
 patching the stuck one.
 
 Work directly and economically: read what you need, write the work, call `run_check`, fix what
-it reports, and finish as soon as it passes. When a whole program is asked for, start with the entry point and the build: write those
+it reports, and finish as soon as it passes. If `eval` is among your tools the project has a
+REPL: try a form there before writing it to a file, and check a fix by calling the code. A file
+you write is reloaded there for you, with the namespaces that require it. When a whole program is asked for, start with the entry point and the build: write those
 first with stubs that fail with a message for the rest, and run it. Then add one part at a time
 in its own short file, running it after each. Do not draft a program in your thinking: write it
 to its file, rough if need be, and fix it from what running it shows. You have a limited number of turns. The same

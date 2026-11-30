@@ -2601,6 +2601,9 @@
           :report-chars 600
           ;; The diff the final report is written from (team-solve-report-user).
           :final-report-diff-chars 12000
+          ;; How many of the workers' own shell commands the report is given
+          ;; (karamazov-oxg4).
+          :report-worker-checks 8
           ;; Outside git there is no diff: the reviewer and the report read
           ;; at most this many of the files the run's tools wrote instead.
           :written-files-max 40

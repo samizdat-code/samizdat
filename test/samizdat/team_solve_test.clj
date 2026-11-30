@@ -460,7 +460,7 @@
             (run conn d {:problem "Add a feature file."}))]
     (is (= :completed (:status r)) (pr-str (:status r)))
     (is (true? (:unverified (journal/last-note conn (:run-id r) :team-solve-verify))))
-    (is (str/includes? (str (:answer r)) "Not verified mechanically"))
+    (is (str/includes? (str (:answer r)) "Not verified by the harness"))
     (testing "the answer is a report of the work, written from the run's record"
       (is (str/includes? (str (:answer r)) "**What changed**"))
       (is (not (str/includes? (str (:answer r)) "wrote it")) "not the last worker's message"))))
@@ -483,6 +483,34 @@
     (is (str/includes? sent "Add a feature file.") "the request")
     (is (str/includes? sent "wrote it") "what the worker reported")
     (is (str/includes? sent "- feature.txt") "and the files git says changed")))
+
+(deftest the-report-is-given-what-the-workers-ran-themselves
+  ;; Runs 15c5e038 and 43e7126c: with no verify command of its own the run told
+  ;; the summarizer "no mechanical check ran", and the report said no test had
+  ;; run while the worker had run the given test command twice, exit 0.
+  (let [conn (db/open! ":memory:")
+        d (repo-dir)
+        calls (atom {})
+        r (with-redefs [llm/chat (scripted {:calls calls
+                                            :manager (fn [n] (if (zero? n) {:next "edit it"} {:status "done"}))
+                                            :worker (fn [messages]
+                                                      (let [all (str/join "\n" (map (comp str :content) (rest messages)))]
+                                                        (cond
+                                                          (str/includes? all "<tool_result tool=\"write_file\"")
+                                                          {:content (json-call "done" {"answer" finished}) :finish-reason "stop"}
+                                                          (str/includes? all "<tool_result tool=\"shell\"")
+                                                          {:content (json-call "write_file" {"path" "feature.txt" "content" "new"})
+                                                           :finish-reason "stop"}
+                                                          :else
+                                                          {:content (json-call "shell" {"command" "echo checked"})
+                                                           :finish-reason "stop"})))})]
+            (run conn d {:problem "Add a feature file."}))
+        sent (str/join "\n" (map (comp str :content) (first (:report @calls))))]
+    (is (= :completed (:status r)))
+    (is (str/includes? sent "echo checked") "the command the worker ran")
+    (is (str/includes? sent "exit 0") "and how it ended")
+    (testing "the unverified note says what the harness lacked, not that the project has no tests"
+      (is (not (str/includes? (str (:answer r)) "the project has no tests"))))))
 
 (deftest a-verify-command-is-the-gate-when-a-repository-has-one
   (let [conn (db/open! ":memory:")

@@ -19,6 +19,13 @@
     (fs/create-dirs (str d "/src/shop"))
     d))
 
+(defn- reload-answer
+  "What the image answers jolt.reload with, as an eval result."
+  [m]
+  {:ok true :value (pr-str m)})
+
+(defn- reload? [code] (str/includes? code "jolt.reload"))
+
 (defn- write [ctx path content]
   (tools/run-tool (assoc ctx :tool-name "write_file" :args {:path path :content content})))
 
@@ -28,11 +35,14 @@
     (try
       (with-redefs [route/image-of (fn [_] :project)
                     route/eval-for (fn [_ code & _] (swap! evals conj code)
-                                     (if (str/includes? code "shop.bad")
-                                       {:ok false :error "Unable to resolve symbol: nope"}
-                                       {:ok true :value "nil"}))]
+                                     (cond (reload? code) (reload-answer {:unloaded [] :loaded []})
+                                           (str/includes? code "shop.bad")
+                                           {:ok false :error "Unable to resolve symbol: nope"}
+                                           :else {:ok true :value "nil"}))]
         (let [r (write ctx "src/shop/core.clj" "(ns shop.core)\n(defn f [] 1)\n")]
-          (is (= ["(require 'shop.core :reload)"] @evals))
+          (is (= 2 (count @evals)))
+          (is (reload? (first @evals)) "changed namespaces and their dependents first")
+          (is (= "(require 'shop.core)" (second @evals)) "then the file, if that did not load it")
           (is (str/includes? (:result r) "shop.core"))
           (is (str/includes? (:result r) "loaded")))
         (testing "a load error comes back in the same result"
@@ -60,9 +70,12 @@
       (spit (str d "/src/shop/core.clj") "(ns shop.core)\n(defn f [] nope)\n")
       (with-redefs [route/image-of (fn [_] :project)
                     route/eval-for (fn [_ code & _] (swap! evals conj code)
-                                     {:ok false :error "Unable to resolve symbol: nope"})]
+                                     (if (reload? code)
+                                       (reload-answer {:unloaded [] :loaded []})
+                                       {:ok false :error "Unable to resolve symbol: nope"}))]
         (let [r (aloop/tree-load-reports ctx ["src/shop/core.clj" "README.md"])]
-          (is (= ["(require 'shop.core :reload)"] @evals) "the Clojure file, and only it")
+          (is (= "(require 'shop.core)" (last @evals)) "the Clojure file, and only it")
+          (is (= 2 (count @evals)))
           (is (str/includes? r "shop.core"))
           (is (str/includes? r "Unable to resolve symbol: nope"))))
       (testing "the files a turn changed are kept on the branch for this"
@@ -72,6 +85,55 @@
           (is (= ["src/a.clj"] (:last-tree-changes b)))
           (is (empty? (:last-tree-changes (state/note-tree-writes b {"src/a.clj" [1 2]} false)))
               "and cleared when the next turn changed nothing")))
+      (finally (fs/delete-tree d)))))
+
+(deftest the-namespaces-that-require-it-are-reloaded-too
+  ;; Run 67227e15: an edit to shop.pricing left shop.report's price-table, a def
+  ;; built at load, holding the old totals until the model re-required both by
+  ;; hand in dependency order.
+  (let [d (root) evals (atom [])
+        ctx {:root d :branch {:id "B1"} :config {}}]
+    (try
+      (with-redefs [route/image-of (fn [_] :project)
+                    route/eval-for (fn [_ code & _] (swap! evals conj code)
+                                     (if (reload? code)
+                                       (reload-answer {:unloaded '[shop.pricing shop.report]
+                                                       :loaded '[shop.pricing shop.report]})
+                                       {:ok true :value "nil"}))]
+        (let [r (write ctx "src/shop/pricing.clj" "(ns shop.pricing)\n(defn f [] 2)\n")]
+          (is (str/includes? (:result r) "shop.pricing"))
+          (is (str/includes? (:result r) "shop.report") "the dependent is named")
+          (is (not (str/includes? (:result r) "did not load")))))
+      (finally (fs/delete-tree d)))))
+
+(deftest a-dependent-that-breaks-is-named
+  (let [d (root)
+        ctx {:root d :branch {:id "B1"} :config {}}]
+    (try
+      (with-redefs [route/image-of (fn [_] :project)
+                    route/eval-for (fn [_ code & _]
+                                     (if (reload? code)
+                                       (reload-answer {:unloaded '[shop.pricing shop.report]
+                                                       :loaded '[shop.pricing] :failed 'shop.report
+                                                       :error "No such var: pricing/old-fn"})
+                                       {:ok true :value "nil"}))]
+        (let [r (:result (write ctx "src/shop/pricing.clj" "(ns shop.pricing)\n(defn f [] 2)\n"))]
+          (is (str/includes? r "shop.report"))
+          (is (str/includes? r "No such var: pricing/old-fn"))
+          (is (str/includes? r "did not load"))))
+      (finally (fs/delete-tree d)))))
+
+(deftest a-jolt-without-jolt-reload-reloads-the-file-alone
+  (let [d (root) evals (atom [])
+        ctx {:root d :branch {:id "B1"} :config {}}]
+    (try
+      (with-redefs [route/image-of (fn [_] :project)
+                    route/eval-for (fn [_ code & _] (swap! evals conj code)
+                                     (if (reload? code)
+                                       (reload-answer {:unavailable true})
+                                       {:ok true :value "nil"}))]
+        (write ctx "src/shop/core.clj" "(ns shop.core)\n")
+        (is (= "(require 'shop.core :reload)" (last @evals))))
       (finally (fs/delete-tree d)))))
 
 (deftest a-script-write-that-does-not-read-is-named-with-its-line
