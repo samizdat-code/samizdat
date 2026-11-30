@@ -18,7 +18,8 @@
             [samizdat.agent.tools :as tools]
             [samizdat.agent.tools.base :as base]
             [samizdat.llm.client]
-            [samizdat.security.flow :as flow]))
+            [samizdat.security.flow :as flow]
+            [samizdat.session]))
 
 (def ^:private tape {:id "B1" :messages [{:role "system" :content "s"}
                                          {:role "user" :content "u"}]})
@@ -52,12 +53,16 @@
   (.addMethod ^clojure.lang.MultiFn base/run-tool "fail_probe"
               (fn [_] (throw (ex-info "broke" {}))))
   ;; A host call the cancel cannot reach: it returns normally, late.
+  ;; A self-edit the harness declined: run-tool journals it after the call.
+  (.addMethod ^clojure.lang.MultiFn base/run-tool "rejected_probe"
+              (fn [{:keys [branch]}] (base/rejected branch "did not compile")))
   (.addMethod ^clojure.lang.MultiFn base/run-tool "slow_probe"
               (fn [{:keys [branch]}] (Thread/sleep 300) {:result "done" :category :success :branch branch}))
   (try (f)
        (finally (remove-method base/run-tool "cancel_probe")
                 (remove-method base/run-tool "fail_probe")
-                (remove-method base/run-tool "slow_probe"))))
+                (remove-method base/run-tool "slow_probe")
+                (remove-method base/run-tool "rejected_probe"))))
 
 (use-fixtures :each with-probes)
 
@@ -107,3 +112,33 @@
           (is (= :err tag) (pr-str tag))
           (is (cancel/control-signal? e) (pr-str e))
           (is (zero? @observed) "no flow accounting for a cancelled call"))))))
+
+(deftest a-cancel-in-the-post-call-journal-is-not-swallowed
+  ;; journal-refusal! and observe-turn! are best effort: a failure there must
+  ;; not cost the call. A cancel is not a failure.
+  (testing "the refused-edit note"
+    (with-redefs [journal/note! (fn [& _] (throw (InterruptedException. "cancelled")))]
+      (let [e (thrown #(tools/run-tool {:conn ::c :run-id "R1" :branch {:id "B1"} :args {}
+                                        :tool-name "rejected_probe"}))]
+        (is (instance? InterruptedException e) (pr-str e)))))
+  (testing "the session tally, before the turn row"
+    (let [rows (atom 0)]
+      (with-redefs [samizdat.session/observe-turn! (fn [_] (throw (InterruptedException. "cancelled")))
+                    journal/record-turn! (fn [& _] (swap! rows inc))]
+        (let [e (thrown #(aloop/journal-step! {:conn ::c :run-id "R1"} {:id "B1"} 3
+                                              {:parsed {:name "shell" :args {}} :tool "shell"
+                                               :result {:result "ok" :category :success}}))]
+          (is (instance? InterruptedException e) (pr-str e))
+          (is (zero? @rows) "no turn row journalled after the cancel"))))))
+
+(deftest a-cancel-while-noting-the-dispatch-stops-the-tool
+  ;; The in-flight note is written just before the tool runs; swallowed
+  ;; there, a cancel let the tool run after the turn was stopped.
+  (let [ran (atom 0)]
+    (with-redefs [journal/record-dispatch! (fn [& _] (throw (InterruptedException. "cancelled")))
+                  tools/phase-refusal (fn [_] nil)
+                  tools/run-tool (fn [_] (swap! ran inc) {:result "ok" :category :success})]
+      (let [e (thrown #(aloop/tool-step {:conn ::c :run-id "R1"} (state/new-branch {:id "B1" :problem "p"})
+                                        3 {:name "shell" :args {:command "ls"}}))]
+        (is (instance? InterruptedException e) (pr-str e))
+        (is (zero? @ran) "the tool did not run")))))
