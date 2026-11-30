@@ -938,66 +938,81 @@
                 model-change (assoc :model-reported reported
                                     :model-change model-change))})))
 
-(defn no-call-step
-  "No usable call. Say exactly what was wrong; a bare \"try again\" produces
-  another identical attempt."
-  [{:keys [conn run-id]} branch turn {:keys [parsed signals said response]}]
-  ;; A reply that is nothing but a copy of the harness's own compaction
-  ;; marker. On a long branch almost every message is an [unloaded] digest
-  ;; standing in for a past turn, and a model reading its own history that
-  ;; way starts writing digests instead of calls — eight in a row on a live
-  ;; supervisor (karamazov-068). It needs its OWN complaint: told merely to
-  ;; emit a tool call, it emits another digest.
-  (let [imitation? (and (message/unloaded? said)
-                        (not (:truncated signals)))
-        ;; RUNAWAY REASONING, which is a different failure from a budget that
-        ;; was merely too small and wants the opposite advice: more tokens
-        ;; will not help a model that deliberates without converging, and the
-        ;; harness has watched this happen without being able to stop it
-        ;; (:provider-empty-replies). Both signals required — cut off at the
-        ;; limit AND a trace past its own derived budget.
-        ;; This turn included: record-outcome has not run yet, so the
-        ;; counter on the branch is the streak BEFORE this one.
-        streak (inc (or (:consecutive-mechanics-failures branch) 0))
+(defn no-call-facts
+  "What kind of no-call this turn was, as facts the :no-call-recovery table
+  keys on. Classification only — which recovery each kind gets is the table's.
+
+  :imitation is a reply that is nothing but a copy of the harness's own
+  compaction marker: on a long branch almost every message is an [unloaded]
+  digest, and a model reading its history that way starts writing digests
+  instead of calls — eight in a row on a live supervisor (karamazov-068).
+  :runaway is RUNAWAY REASONING, a different failure from a budget that was
+  merely too small: cut off at the limit AND a trace past its own derived
+  budget, where more tokens will not help. The streak includes this turn —
+  record-outcome has not run yet, so the counter on the branch is the streak
+  before it."
+  [branch {:keys [parsed signals said response]}]
+  (let [streak (inc (or (:consecutive-mechanics-failures branch) 0))
         ladder (gates/threshold :no-call-ladder)
         ending? (>= streak (:end-at ladder))
-        withhold? (and (not ending?) (>= streak (:withhold-at ladder)))
-        tb (gates/threshold :thinking-budget)
-        runaway? (thinking/runaway?
-                  {:truncated? (:truncated signals)
-                   :parsed parsed
-                   :reasoning (:reasoning response)}
-                  (thinking/derived-cap (:thinking-grant response) tb)
-                  (:chars-per-token tb))
-        msg (cond
-              runaway?
-              (prompt/prompt "thinking-runaway")
-              ;; A reply repeating itself, before the generic truncation
-              ;; advice: "think less and call a tool" is wrong for a loop,
-              ;; which was not thinking (karamazov-o4wm.5).
-              (:periodic signals)
-              (prompt/render "no-call-periodic"
-                             {:repeats (or (:periodic-repeats signals) 0)})
-              (:truncated signals)
-              (truncated-reply-message)
-              ;; THE LADDER (karamazov-068 item c). The complaint alone went
-              ;; 0-for-42 on run 89f6487a, which is the project's own rule
-              ;; about suggestion-only gates arriving again. No gate can
-              ;; answer a no-call — the route reaches neither :dispatch nor
-              ;; :arbiter, deliberately — so the escalation lives here, where
-              ;; the streak is already known.
-              ending?
-              (prompt/render "no-call-exhausted" {:streak streak})
-              withhold?
-              (prompt/render "no-call-withheld" {:streak streak})
-              imitation?
-              (prompt/prompt "no-call-imitation")
-              (nil? parsed)
-              (str "[harness] No ```tool-call block in your response."
-                   " Every turn must end with exactly one.")
-              :else
-              (str "[harness] Your tool-call block did not parse: "
-                   (:parse-error parsed)))]
+        tb (gates/threshold :thinking-budget)]
+    {:streak streak
+     :repeats (or (:periodic-repeats signals) 0)
+     :error (:parse-error parsed)
+     :always true
+     :runaway (boolean (thinking/runaway?
+                        {:truncated? (:truncated signals)
+                         :parsed parsed
+                         :reasoning (:reasoning response)}
+                        (thinking/derived-cap (:thinking-grant response) tb)
+                        (:chars-per-token tb)))
+     :periodic (boolean (:periodic signals))
+     :truncated (boolean (:truncated signals))
+     :ending ending?
+     :withhold (and (not ending?) (>= streak (:withhold-at ladder)))
+     :imitation (boolean (and (message/unloaded? said) (not (:truncated signals))))
+     :no-call (nil? parsed)
+     :repeat (>= streak (or (:repeat-at ladder) 2))}))
+
+(defn- holds?
+  "Whether `c` — a fact keyword, [:not c], [:any c ...] or [:all c ...] —
+  holds over `facts`."
+  [c facts]
+  (cond
+    (keyword? c) (boolean (get facts c))
+    (vector? c) (let [[op & cs] c]
+                  (case op
+                    :not (not (holds? (first cs) facts))
+                    :any (boolean (some #(holds? % facts) cs))
+                    :all (every? #(holds? % facts) cs)
+                    false))
+    :else false))
+
+(defn no-call-plan
+  "What `table` (gates.edn :no-call-recovery) gives a no-call with `facts`:
+  the first message whose condition holds and the set of effects whose
+  conditions hold."
+  [table facts]
+  {:message (some (fn [[c spec]] (when (holds? c facts) spec)) (:messages table))
+   :effects (set (keep (fn [[effect c]] (when (holds? c facts) effect)) (:effects table)))})
+
+(defn no-call-step
+  "No usable call. Say exactly what was wrong; a bare \"try again\" produces
+  another identical attempt.
+
+  WHICH answer, and what else happens, is gates.edn :no-call-recovery: this
+  classifies the turn (no-call-facts), asks the table (no-call-plan), and
+  applies the effects it names. No gate can answer a no-call — the route
+  reaches neither :dispatch nor :arbiter, deliberately — so the escalation
+  ladder (karamazov-068: the complaint alone went 0-for-42 on run 89f6487a)
+  is the table's to order."
+  [{:keys [conn run-id]} branch turn {:keys [parsed signals said response] :as step}]
+  (let [facts (no-call-facts branch step)
+        {:keys [message effects]} (no-call-plan (gates/threshold :no-call-recovery) facts)
+        streak (:streak facts)
+        msg (str/trim (prompt/render (:prompt message "no-call-missing")
+                                     (merge (select-keys facts [:streak :repeats :error])
+                                            (:with message))))]
     ;; The response matters most on THIS path. A turn that produced no usable
     ;; call records nothing else about what the model did, and without the
     ;; text there is no way to tell a model that rambled from one that emitted
@@ -1027,18 +1042,18 @@
                          :forced-via (:forced-via (:last-prefix branch))})
     (-> branch
         (state/record-outcome {:category :mechanics :progress? false})
-        (cond-> runaway? thinking/recovery)
+        (cond-> (effects :thinking-recovery) thinking/recovery)
         ;; WITHHOLD: take away what is being copied. The complaint has already
         ;; been made and ignored; leaving the digests in front of the model is
         ;; leaving it the exemplar (karamazov-068).
-        (cond-> withhold? state/drop-unloaded)
+        (cond-> (effects :drop-unloaded) state/drop-unloaded)
         ;; END: a branch that cannot emit a call cannot make progress, and the
         ;; rest of its budget spent emitting nothing helps nobody. The same
         ;; outcome :mechanics-streak predicts, on the path that gate cannot
         ;; reach.
         ;; The reason is rendered, not built here: it reaches the model
         ;; through state/summary, so it is prose and belongs in resources.
-        (cond-> ending? (assoc :status :abandoned
+        (cond-> (effects :abandon) (assoc :status :abandoned
                                :inactive-reason
                                (str/trim (prompt/render "no-call-reason"
                                                         {:streak streak}))))
@@ -1070,12 +1085,11 @@
         ;;     converging). Bare, no tool named: the branch had a plan and
         ;;     failed to act on it, and naming its next call would replace a
         ;;     mechanics failure with the harness doing the reasoning.
+        ;; The table's :prefill condition encodes this (gates.edn
+        ;; :no-call-recovery); a loop wants the clamp on its first showing,
+        ;; since the text it would continue is the loop.
         (as-> b
-              (if (and (not imitation?)
-                       (or (>= streak 2) (:truncated signals) runaway?
-                           ;; A loop wants the clamp on its first showing:
-                           ;; the text it would continue is the loop.
-                           (:periodic signals)))
+              (if (effects :prefill)
                 (assoc b :prefill "```tool-call\n")
                 (dissoc b :prefill))))))
 

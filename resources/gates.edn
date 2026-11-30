@@ -1349,6 +1349,38 @@
  ;; resources/prompts/storm*.md. Everything tunable is HERE, because dirge
  ;; hardcodes its 6/3 window and cannot tune it at runtime — we can.
 
+ :no-call-recovery
+ {:value {:messages [[:runaway {:prompt "thinking-runaway"}]
+                     [:periodic {:prompt "no-call-periodic"}]
+                     [:truncated {:prompt "carry-on" :with {:truncated true}}]
+                     [:ending {:prompt "no-call-exhausted"}]
+                     [:withhold {:prompt "no-call-withheld"}]
+                     [:imitation {:prompt "no-call-imitation"}]
+                     [:no-call {:prompt "no-call-missing"}]
+                     [:always {:prompt "no-call-unparsed"}]]
+          :effects {:thinking-recovery :runaway
+                    :drop-unloaded :withhold
+                    :abandon :ending
+                    :prefill [:all [:not :imitation]
+                                   [:any :repeat :truncated :runaway :periodic]]}}
+  :kind :policy :capability-tunable? true
+  :provenance ["review 2026-11-30 finding 4"]
+  :doc "WHAT A TURN WITH NO USABLE CALL GETS, as a table rather than code.
+        loop/no-call-step classifies the turn into facts — :runaway (cut off
+        and thinking past its budget), :periodic (repeating itself),
+        :truncated, :ending and :withhold (the :no-call-ladder rungs),
+        :imitation (a copy of a compaction digest), :no-call (no fence at
+        all), :repeat (:no-call-ladder :repeat-at) and :always — and applies
+        what this picks. :messages is tried in order and the first whose
+        condition holds is what the branch is told: the prompt rendered with
+        :streak, :repeats and :error, merged with :with. :effects maps each
+        effect to the condition it needs: :thinking-recovery (lower the
+        reasoning effort next call), :drop-unloaded (withhold the digests
+        being copied), :abandon (end the branch), :prefill (start the next
+        request mid-fence; the clamp loses DeepSeek /beta its reasoning on
+        that turn, which is why a first plain slip is spared it). A condition
+        is a fact, [:not c], [:any c ...] or [:all c ...]."}
+
  :turn-teardown
  {:value {:grace-ms 5000 :defer-max-ms 600000}
   :kind :budget :capability-tunable? true
@@ -1362,7 +1394,10 @@
         :defer-max-ms, rather than freeing a session under a running turn."}
 
  :no-call-ladder
- {:value {:withhold-at 3 :end-at 8}
+ {:value {:withhold-at 3 :end-at 8
+          ;; From this streak on a no-call counts as a :repeat, the fact
+          ;; :no-call-recovery's :prefill clamp keys on.
+          :repeat-at 2}
   :kind :threshold :capability-tunable? true
   :provenance ["run 89f6487a"]
   :doc "WHAT HAPPENS WHEN A BRANCH KEEPS PRODUCING NO USABLE CALL.

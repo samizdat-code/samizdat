@@ -221,6 +221,8 @@
    :mutation-refused "prompts/mutation-refused.md"
    :no-call-exhausted "prompts/no-call-exhausted.md"
    :no-call-imitation "prompts/no-call-imitation.md"
+   :no-call-missing "prompts/no-call-missing.md"
+   :no-call-unparsed "prompts/no-call-unparsed.md"
    :no-call-periodic "prompts/no-call-periodic.md"
    :no-call-reason "prompts/no-call-reason.md"
    :no-call-withheld "prompts/no-call-withheld.md"

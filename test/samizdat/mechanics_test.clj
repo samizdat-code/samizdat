@@ -1100,6 +1100,10 @@
 (deftest a-hosted-window-holds-off-the-squeeze-through-the-loop
   (let [response {:content "fine" :finish-reason "stop" :usage {:prompt-tokens 22000}}
         fresh (state/new-branch {:id "B1" :problem "p"})
+        ;; The shipped cells, loaded here: read off whatever registry an
+        ;; earlier namespace left, this passed in the full suite and failed
+        ;; when the namespace ran on its own.
+        _ (cells/load-cells!)
         parse (:handler (cell/get-cell! :llm/parse))
         through-the-cell (fn [window]
                            (parse {} {:branch fresh :turn 3
