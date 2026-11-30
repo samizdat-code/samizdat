@@ -165,7 +165,12 @@
                                             message/strip-think-blocks
                                             not-empty)]
                       (str "\n\nWHAT YOU SAID\n" said))
-                    "\n\nRESULT\n" (:result t))))))))))
+                    "\n\nRESULT\n" (:result t)
+                    ;; The calls this turn batched before its last (migration
+                    ;; v65), named: their own rows are not the turn.
+                    (str/trimr (prompt/render "fetch-turn-batched"
+                                              {:calls (journal/batched-calls
+                                                       conn run-id (str (:branch_id t)) (:turn t))})))))))))))
 
 (defmethod base/run-tool "context_edit" [{:keys [branch run-id args]}]
   (try

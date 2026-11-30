@@ -235,7 +235,7 @@
   over-counting a repeat after resume errs toward protection."
   [rows policy]
   (reduce
-   (fn [w {:keys [tool_name args category result]}]
+   (fn [w {:keys [tool_name args category result timed_out]}]
      (let [parsed (when (tracked? policy tool_name)
                     (try (json/read-str (str args) :key-fn keyword)
                          (catch Throwable _ nil)))]
@@ -256,7 +256,11 @@
                                                   (subs s 0 digest-chars)
                                                   s))))
                             policy)]
-           (if (str/includes? (str result) "[timed out after")
+           ;; The journalled flag where the row has one (migration v65): a
+           ;; turn's combined text can carry a batched call's timeout.
+           (if (if (some? timed_out)
+                 (pos? timed_out)
+                 (str/includes? (str result) "[timed out after"))
              (mark-timeout w sig)
              w)))))
    []

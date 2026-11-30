@@ -189,7 +189,9 @@
               (seq (:assistant_text t))
               (conj {:role "assistant" :content (:assistant_text t)
                      :turn (:turn t)})
-              (seq (:result t))
+              ;; A call the turn batched (migration v65) is already in the
+              ;; combined result of the turn's own row: not a message again.
+              (and (seq (:result t)) (not (pos? (or (:batched t) 0))))
               ;; Framed as the live turn framed it (karamazov-o4wm.3) —
               ;; except the harness's own rows, whose tool name is the
               ;; loop's `__…__` marker and whose result is harness text.
@@ -294,13 +296,17 @@
 
                              :else
                              (-> b
-                                 (state/add-turn {:turn (:turn t)
+                                 (state/add-turn (cond-> {:turn (:turn t)
                                                   :tool tool
                                                   :category cat
                                                   :args (when (= "tool_search" tool)
                                                           (parse-json (:args t)))
                                                   :path (let [p (:path (parse-json (:args t)))]
-                                                          (when (string? p) p))})
+                                                          (when (string? p) p))}
+                                                   ;; A call its reply batched
+                                                   ;; (migration v65): a call,
+                                                   ;; not a model turn.
+                                                   (pos? (or (:batched t) 0)) (assoc :batched? true)))
                                  (state/record-outcome {:category cat
                                                         :progress? (= :success cat)
                                                         :policy-refusal? (pos? (or (:policy_refusal t) 0))})))))
@@ -397,7 +403,8 @@
     (try (jobs-tool/restore-waits! conn run-id)
          (catch Throwable _ nil))
     (let [current-root (atom nil)
-          current-repl-session (atom nil)]
+          current-repl-session (atom nil)
+          cancelling (atom {})]
       (try
         (when (and max-turns (> max-turns (:max_turns run)))
       (runs/extend-budget! conn run-id max-turns)
@@ -430,6 +437,9 @@
           ;; A resumed run's :run-start hooks are told so (SAMIZDAT_HOOK_RESUMED).
           _ (hooks/run-started! {:conn conn :run-id run-id :root root :resumed? true})
           ctx {:conn conn :run-id run-id :config config :problem (:problem run)
+               ;; Turns cancelled and not yet ended, as beam/run! keeps them:
+               ;; advance-all and every teardown below wait on it.
+               :cancelling cancelling
                :llm-adapter llm-adapter :llm-config llm-config
                :max-turns max-turns :beam? (> width 1) :beam-width width
                ;; The budget the run STARTED under, like max-turns: a resume
@@ -514,7 +524,7 @@
       (throw e))
     (finally
       (try (run-state/run-ended! run-id) (catch Throwable _ nil))
-      (when-let [session @current-repl-session]
-        (try (repl/close-session session) (catch Throwable _ nil)))
-      (when-let [root @current-root]
-        (try (route/release! root) (catch Throwable _ nil))))))))
+      ;; Through beam's one coordinator: nothing a still-cancelling turn
+      ;; shares is freed under it (beam/release-run!).
+      (beam/release-run! cancelling {:repl-session @current-repl-session
+                                     :root @current-root :grace-ms 0}))))))

@@ -50,6 +50,7 @@
             [samizdat.agent.corrections :as corrections]
             [samizdat.agent.compaction :as cmp]
             [samizdat.agent.gates :as gates]
+            [samizdat.agent.no-call :as no-call]
             [samizdat.agent.handoff :as handoff]
             [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.agent.infer :as infer]
@@ -938,66 +939,68 @@
                 model-change (assoc :model-reported reported
                                     :model-change model-change))})))
 
-(defn no-call-step
-  "No usable call. Say exactly what was wrong; a bare \"try again\" produces
-  another identical attempt."
-  [{:keys [conn run-id]} branch turn {:keys [parsed signals said response]}]
-  ;; A reply that is nothing but a copy of the harness's own compaction
-  ;; marker. On a long branch almost every message is an [unloaded] digest
-  ;; standing in for a past turn, and a model reading its own history that
-  ;; way starts writing digests instead of calls — eight in a row on a live
-  ;; supervisor (karamazov-068). It needs its OWN complaint: told merely to
-  ;; emit a tool call, it emits another digest.
-  (let [imitation? (and (message/unloaded? said)
-                        (not (:truncated signals)))
-        ;; RUNAWAY REASONING, which is a different failure from a budget that
-        ;; was merely too small and wants the opposite advice: more tokens
-        ;; will not help a model that deliberates without converging, and the
-        ;; harness has watched this happen without being able to stop it
-        ;; (:provider-empty-replies). Both signals required — cut off at the
-        ;; limit AND a trace past its own derived budget.
-        ;; This turn included: record-outcome has not run yet, so the
-        ;; counter on the branch is the streak BEFORE this one.
-        streak (inc (or (:consecutive-mechanics-failures branch) 0))
+(defn no-call-facts
+  "What kind of no-call this turn was, as facts the :no-call-recovery table
+  keys on. Classification only — which recovery each kind gets is the table's.
+
+  :imitation is a reply that is nothing but a copy of the harness's own
+  compaction marker: on a long branch almost every message is an [unloaded]
+  digest, and a model reading its history that way starts writing digests
+  instead of calls — eight in a row on a live supervisor (karamazov-068).
+  :runaway is RUNAWAY REASONING, a different failure from a budget that was
+  merely too small: cut off at the limit AND a trace past its own derived
+  budget, where more tokens will not help. The streak includes this turn —
+  record-outcome has not run yet, so the counter on the branch is the streak
+  before it."
+  [branch {:keys [parsed signals said response]}]
+  (let [streak (inc (or (:consecutive-mechanics-failures branch) 0))
         ladder (gates/threshold :no-call-ladder)
         ending? (>= streak (:end-at ladder))
-        withhold? (and (not ending?) (>= streak (:withhold-at ladder)))
-        tb (gates/threshold :thinking-budget)
-        runaway? (thinking/runaway?
-                  {:truncated? (:truncated signals)
-                   :parsed parsed
-                   :reasoning (:reasoning response)}
-                  (thinking/derived-cap (:thinking-grant response) tb)
-                  (:chars-per-token tb))
-        msg (cond
-              runaway?
-              (prompt/prompt "thinking-runaway")
-              ;; A reply repeating itself, before the generic truncation
-              ;; advice: "think less and call a tool" is wrong for a loop,
-              ;; which was not thinking (karamazov-o4wm.5).
-              (:periodic signals)
-              (prompt/render "no-call-periodic"
-                             {:repeats (or (:periodic-repeats signals) 0)})
-              (:truncated signals)
-              (truncated-reply-message)
-              ;; THE LADDER (karamazov-068 item c). The complaint alone went
-              ;; 0-for-42 on run 89f6487a, which is the project's own rule
-              ;; about suggestion-only gates arriving again. No gate can
-              ;; answer a no-call — the route reaches neither :dispatch nor
-              ;; :arbiter, deliberately — so the escalation lives here, where
-              ;; the streak is already known.
-              ending?
-              (prompt/render "no-call-exhausted" {:streak streak})
-              withhold?
-              (prompt/render "no-call-withheld" {:streak streak})
-              imitation?
-              (prompt/prompt "no-call-imitation")
-              (nil? parsed)
-              (str "[harness] No ```tool-call block in your response."
-                   " Every turn must end with exactly one.")
-              :else
-              (str "[harness] Your tool-call block did not parse: "
-                   (:parse-error parsed)))]
+        tb (gates/threshold :thinking-budget)]
+    {:streak streak
+     :repeats (or (:periodic-repeats signals) 0)
+     :error (:parse-error parsed)
+     :always true
+     :runaway (boolean (thinking/runaway?
+                        {:truncated? (:truncated signals)
+                         :parsed parsed
+                         :reasoning (:reasoning response)}
+                        (thinking/derived-cap (:thinking-grant response) tb)
+                        (:chars-per-token tb)))
+     :periodic (boolean (:periodic signals))
+     :truncated (boolean (:truncated signals))
+     :ending ending?
+     :withhold (and (not ending?) (>= streak (:withhold-at ladder)))
+     :imitation (boolean (and (message/unloaded? said) (not (:truncated signals))))
+     :no-call (nil? parsed)
+     :repeat (>= streak (or (:repeat-at ladder) 2))}))
+
+(defn no-call-plan
+  "What `table` (gates.edn :no-call-recovery) gives a no-call with `facts`.
+  See samizdat.agent.no-call."
+  [table facts]
+  (no-call/plan table facts))
+
+(defn no-call-step
+  "No usable call. Say exactly what was wrong; a bare \"try again\" produces
+  another identical attempt.
+
+  WHICH answer, and what else happens, is gates.edn :no-call-recovery: this
+  classifies the turn (no-call-facts), asks the table (no-call-plan), and
+  applies the effects it names. No gate can answer a no-call — the route
+  reaches neither :dispatch nor :arbiter, deliberately — so the escalation
+  ladder (karamazov-068: the complaint alone went 0-for-42 on run 89f6487a)
+  is the table's to order."
+  [{:keys [conn run-id]} branch turn {:keys [parsed signals said response] :as step}]
+  (let [facts (no-call-facts branch step)
+        {:keys [message effects]} (no-call-plan (gates/threshold :no-call-recovery) facts)
+        streak (:streak facts)
+        ;; A table whose messages name nothing that held still answers, by
+        ;; what kind of no-call this was: no fence, or one that did not parse.
+        msg (str/trim (prompt/render (or (:prompt message)
+                                         (if (:no-call facts) "no-call-missing" "no-call-unparsed"))
+                                     (merge (select-keys facts [:streak :repeats :error])
+                                            (:with message))))]
     ;; The response matters most on THIS path. A turn that produced no usable
     ;; call records nothing else about what the model did, and without the
     ;; text there is no way to tell a model that rambled from one that emitted
@@ -1027,18 +1030,18 @@
                          :forced-via (:forced-via (:last-prefix branch))})
     (-> branch
         (state/record-outcome {:category :mechanics :progress? false})
-        (cond-> runaway? thinking/recovery)
+        (cond-> (effects :thinking-recovery) thinking/recovery)
         ;; WITHHOLD: take away what is being copied. The complaint has already
         ;; been made and ignored; leaving the digests in front of the model is
         ;; leaving it the exemplar (karamazov-068).
-        (cond-> withhold? state/drop-unloaded)
+        (cond-> (effects :drop-unloaded) state/drop-unloaded)
         ;; END: a branch that cannot emit a call cannot make progress, and the
         ;; rest of its budget spent emitting nothing helps nobody. The same
         ;; outcome :mechanics-streak predicts, on the path that gate cannot
         ;; reach.
         ;; The reason is rendered, not built here: it reaches the model
         ;; through state/summary, so it is prose and belongs in resources.
-        (cond-> ending? (assoc :status :abandoned
+        (cond-> (effects :abandon) (assoc :status :abandoned
                                :inactive-reason
                                (str/trim (prompt/render "no-call-reason"
                                                         {:streak streak}))))
@@ -1070,12 +1073,11 @@
         ;;     converging). Bare, no tool named: the branch had a plan and
         ;;     failed to act on it, and naming its next call would replace a
         ;;     mechanics failure with the harness doing the reasoning.
+        ;; The table's :prefill condition encodes this (gates.edn
+        ;; :no-call-recovery); a loop wants the clamp on its first showing,
+        ;; since the text it would continue is the loop.
         (as-> b
-              (if (and (not imitation?)
-                       (or (>= streak 2) (:truncated signals) runaway?
-                           ;; A loop wants the clamp on its first showing:
-                           ;; the text it would continue is the loop.
-                           (:periodic signals)))
+              (if (effects :prefill)
                 (assoc b :prefill "```tool-call\n")
                 (dissoc b :prefill))))))
 
@@ -1220,6 +1222,59 @@
            (not (some #{line} (:abandoned branch))))
       (assoc :abandoned (state/abandoned-log branch line)))))
 
+(defn- account-call
+  "What one executed call does to the branch's bookkeeping: its outcome on the
+  counters, its turn entry, its storm signature, its artifact banked and the
+  transitions that artifact triggers. Every call a reply ran goes through
+  this — the batched ones first, in the order they ran, then the last — so an
+  earlier call's failure moves the streaks and its confirmed artifact is
+  banked; only the last used to be (review 2026-11-30 finding 2). A batched
+  call's entry is marked :batched?: it is a call, not a model turn, so it
+  does not age the branch (state/own-turn-count)."
+  [ctx branch turn {:keys [tool args result refused? batched?]} storm-policy]
+  (let [branch (-> branch
+                   (state/record-outcome
+                    (assoc result :tool tool
+                           :claim (:claim args)
+                           ;; A timeout is the most expensive failure there
+                           ;; is; the streak gates read the counter it
+                           ;; weights (gates.edn :timeout-failure-weight).
+                           :weight (when (:timeout? result)
+                                     (gates/threshold :timeout-failure-weight))))
+                   (state/add-turn (cond-> {:turn turn :tool tool
+                                            :category (:category result)
+                                            ;; An eval that ran a program through the bridge
+                                            ;; checked something, whatever else it wrote.
+                                            :ran? (:ran? result)
+                                            :single-call? (when (= "eval" tool) (single-call-eval? args))
+                                            :args (when (= "tool_search" tool) args)
+                                            ;; The file a call names, so compaction can tell when a
+                                            ;; later write replaced an earlier one's whole body.
+                                            :path (let [p (:path args)] (when (string? p) p))
+                                            ;; Kept for failures AND malformed calls,
+                                            ;; only so repeating-failure? can see a
+                                            ;; loop. The turns table holds the
+                                            ;; authoritative result.
+                                            :error (when (#{:failure :mechanics}
+                                                          (:category result))
+                                                     (str (:result result)))}
+                                     batched? (assoc :batched? true)))
+                   (note-storm {:tool tool
+                                :sig (storm/signature tool args)
+                                :paths (storm/touched-paths args)
+                                :result result
+                                :refused? (boolean refused?)
+                                :verify? (storm/verify-call?
+                                          tool args
+                                          (get-in ctx [:config :run :verify-cmd]))}
+                               storm-policy))
+        branch (if-let [a (:artifact result)]
+                 (state/add-artifact branch (assoc a :turn turn))
+                 branch)]
+    ;; A green ship-verify is the green point the safe-state rung rewinds
+    ;; to, and a confirmed artifact ends a reframe; phases.edn :transitions.
+    (apply-transitions result (:artifact result) branch)))
+
 (defn tool-step
   "Dispatch the parsed call: phase policy first, then the tool, then the
   branch bookkeeping the outcome demands. Returns {:branch :result :tool}."
@@ -1265,45 +1320,21 @@
                  batched (-> (update :result #(str (:text batched) %))
                              (assoc :still-dropped (:still-dropped batched))))
         storm-policy (gates/storm-policy)
-        branch (-> (:branch result)
-                    ;; The tool and the claim ride along so the branch can
-                    ;; remember what it was grinding when it failed — which is
-                    ;; what the stuck gate withholds (vf-9wx).
-                    (state/record-outcome
-                     (assoc result :tool tool
-                            :claim (get-in parsed [:args :claim])
-                            ;; A timeout is the most expensive failure there
-                            ;; is; the streak gates read the counter it
-                            ;; weights (gates.edn :timeout-failure-weight).
-                            :weight (when (:timeout? result)
-                                      (gates/threshold :timeout-failure-weight))))
-                   (state/add-turn {:turn turn :tool tool
-                                    :category (:category result)
-                                    ;; An eval that ran a program through the bridge
-                                    ;; checked something, whatever else it wrote.
-                                    :ran? (:ran? result)
-                                    :single-call? (when (= "eval" tool) (single-call-eval? (:args parsed)))
-                                    :args (when (= "tool_search" tool) (:args parsed))
-                                    ;; The file a call names, so compaction can tell when a
-                                    ;; later write replaced an earlier one's whole body.
-                                    :path (let [p (:path (:args parsed))] (when (string? p) p))
-                                    ;; Kept for failures AND malformed calls,
-                                    ;; only so repeating-failure? can see a
-                                    ;; loop. The turns table holds the
-                                    ;; authoritative result.
-                                    :error (when (#{:failure :mechanics}
-                                                  (:category result))
-                                             (str (:result result)))})
-                   (note-storm {:tool tool
-                                :sig sig
-                                :paths (storm/touched-paths (:args parsed))
-                                :result result
-                                :refused? (some? refusal)
-                                :verify? (storm/verify-call?
-                                          tool (:args parsed)
-                                          (get-in ctx [:config :run :verify-cmd]))}
+        ;; EVERY CALL IT RAN, accounted for the same way: the batched ones in
+        ;; the order they ran, then this one (account-call). The model reads
+        ;; one combined result; the bookkeeping sees each call.
+        branch (as-> (:branch result) b
+                 (reduce (fn [b o]
+                           (account-call ctx b turn {:tool (:tool o) :args (:args o)
+                                                     :result o :batched? true}
+                                         storm-policy))
+                         b (:outcomes batched))
+                 (account-call ctx b turn {:tool tool :args (:args parsed) :result result
+                                           :refused? (some? refusal)}
                                storm-policy)
-                   (note-tree-writes ctx tool (some? refusal)))
+                 (note-tree-writes b ctx tool (some? refusal)))
+        ;; And journal-step! gives each of them a turn row of its own.
+        result (cond-> result (seq (:outcomes batched)) (assoc :batched-calls (:outcomes batched)))
         ;; A script or shell command that changed Clojure files gets them loaded, as a
         ;; file tool's write does.
         result (if-let [r (when (contains? (gates/tool-vocab :tree-writers) tool)
@@ -1339,23 +1370,8 @@
                                (prompt/render "retry-diagnosis"
                                               {:previous (:error prev-fail)})))
                  result)
-         branch (if-let [a (:artifact result)]
-                   (state/add-artifact branch (assoc a :turn turn))
-                   branch)
-         ;; A green ship-verify is the green point the safe-state rung
-         ;; rewinds to, and green work also ends a reframe: the withheld
-         ;; approach could not have produced it (vf-9wx). The signal→effect
-         ;; table itself is phases.edn :transitions data (drg-4026 #3).
-         ;;
-;; The table now carries BOTH triggers, and they are different questions.
-         ;; :mark-green keys on the verify signal, because the green point the
-         ;; safe-state rung rewinds to is a fact about the WORKING TREE — that
-         ;; the suite was observed passing — and not about any claim.
-         ;; :clear-reframe keys on a CONFIRMED ARTIFACT, because that is what
-         ;; clear-reframe has always meant: the branch banked something the
-         ;; withheld approach could not have produced. Any tool that confirms
-         ;; a claim ends a reframe now, not only a green ship-verify.
-         branch (apply-transitions result (:artifact result) branch)]
+         ;; The artifact and its transitions were applied in account-call.
+         ]
     ;; A green verify marks the green point the safe-state rung falls back
     ;; to. The snapshot is the turn cursor: the journal is the store
     ;; checkpoint — append-only, and what resume replays from — so the
@@ -1379,6 +1395,32 @@
                                       [run-id (:id branch)])})
     (catch Throwable _ nil)))
 
+(defn- journal-outcome!
+  "What one call produced, on record: its shell capture delivered, its
+  artifact (and its entry into the shared pool when it qualifies), its
+  failure, its thesis. For every call a
+  turn ran, batched or last."
+  [{:keys [conn run-id] :as ctx} branch turn tool result]
+  ;; Its shell capture delivered, so the delivered-capture pruning sees it.
+  (when-let [id (get-in result [:captures :id])]
+    (captures/deliver! conn id (gates/threshold :shell-logs)))
+  (when-let [a (:artifact result)]
+    (journal/record-artifact! conn run-id
+                              (assoc a :branch-id (:id branch) :turn turn))
+    ;; Only confirmed, on-topic artifacts enter the shared pool — see
+    ;; shareable?. The flag is the diversity trade-off's off switch.
+    (when (shareable? branch a (get-in ctx [:config :run :share-artifacts?]))
+      (artifacts/record! conn run-id
+                         {:branch-id (:id branch) :turn turn
+                          :kind (:kind a) :tier (:tier a)
+                          :claim (:claim a) :code (:code a)})))
+  (when-let [f (:failure result)]
+    (failures/record! conn run-id
+                      (assoc f :branch-id (:id branch) :turn turn
+                             :tool-name tool)))
+  (when-let [t (:thesis result)]
+    (runs/set-thesis! conn run-id (:id branch) t)))
+
 (defn journal-step!
   "The durable record of the turn: the turn row, any artifact (and its entry
   into the shared pool when it qualifies), any failure, any thesis. Side
@@ -1393,6 +1435,22 @@
                                  {:parse-error (= "__parse_error__" (:name parsed))
                                   :auto-repaired (:auto-repaired? parsed)})
                  (some-> response :usage :total-tokens))
+  ;; THE CALLS IT BATCHED, each a row of its own and ahead of this one, in
+  ;; the order they ran (migration v65), with its own text: readers and storm
+  ;; replay read a row's result. Resume's conversation replay skips them,
+  ;; since this row's combined result already carries their text.
+  (doseq [o (:batched-calls result)]
+    (journal/record-turn! conn run-id
+                          {:branch-id (:id branch) :turn turn
+                           :task-id (or task-id (:id (:task branch)))
+                           :tool-name (:tool o) :args (:args o)
+                           :result (truncate (:result o) turn)
+                           :full-result (unclipped (:result o))
+                           :category (name (or (:category o) :neutral))
+                           :policy-refusal? (:policy-refusal? o)
+                           :timeout? (boolean (:timeout? o))
+                           :batched? true})
+    (journal-outcome! ctx branch turn (:tool o) o))
   (journal/record-turn! conn run-id
                         {:branch-id (:id branch) :turn turn
                          ;; The task the turn served: the caller's, else the
@@ -1403,6 +1461,9 @@
                          :full-result (unclipped (:result result))
                          :category (name (:category result))
                          :policy-refusal? (:policy-refusal? result)
+                         ;; This call's own flag, for storm replay (v65): the
+                         ;; combined text can carry a batched call's timeout.
+                         :timeout? (when result (boolean (:timeout? result)))
                          :auto-repaired (:auto-repaired? parsed)
                          :assistant-text said
                          :reasoning-text (:reasoning response)
@@ -1421,27 +1482,10 @@
                          :prefix (:last-prefix branch)
                          :forced-tool (:forced-tool (:last-prefix branch))
                          :forced-via (:forced-via (:last-prefix branch))})
-  (when-let [id (get-in result [:captures :id])]
-    (captures/deliver! conn id (gates/threshold :shell-logs)))
   (when (and conn run-id (:id branch))
     (executions/deliver-all! conn run-id (:id branch)
                              (assoc (gates/threshold :async) :defer? false)))
-  (when-let [a (:artifact result)]
-    (journal/record-artifact! conn run-id
-                              (assoc a :branch-id (:id branch) :turn turn))
-    ;; Only confirmed, on-topic artifacts enter the shared pool — see
-    ;; shareable?. The flag is the diversity trade-off's off switch.
-    (when (shareable? branch a (get-in ctx [:config :run :share-artifacts?]))
-      (artifacts/record! conn run-id
-                         {:branch-id (:id branch) :turn turn
-                          :kind (:kind a) :tier (:tier a)
-                          :claim (:claim a) :code (:code a)})))
-  (when-let [f (:failure result)]
-    (failures/record! conn run-id
-                      (assoc f :branch-id (:id branch) :turn turn
-                             :tool-name tool)))
-  (when-let [t (:thesis result)]
-    (runs/set-thesis! conn run-id (:id branch) t))
+  (journal-outcome! ctx branch turn tool result)
   nil)
 
 (defn- drain-directives!

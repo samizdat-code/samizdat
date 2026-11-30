@@ -728,7 +728,6 @@
    "src/samizdat/agent/loop.clj"
    #{
     "\n\n[harness] This exact call has now"
-    " Every turn must end with exactly one."
     " Repeating it will fail again. Change"
     " applies to the beam scheduler,"
     " different encoding of the same one."
@@ -737,9 +736,7 @@
     " the call, or change technique — a"
     "The explore prologue is over: "
     "Your re-planning budget is spent: "
-    "[harness] No ```tool-call block in your response."
     "[harness] The provider call failed: "
-    "[harness] Your tool-call block did not parse: "
     }
    "src/samizdat/agent/skills.clj"
    #{

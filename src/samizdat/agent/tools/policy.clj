@@ -41,6 +41,7 @@
             [samizdat.agent.context-rules :as context-rules]
             [samizdat.agent.corrections :as corrections]
             [samizdat.agent.gates :as gates]
+            [samizdat.agent.no-call :as no-call]
             [jolt.time]
             [clojure.data.json :as json]
             [samizdat.store.db :as db]
@@ -156,6 +157,14 @@
                     ;; `name`, and `(comp name first)` invoked the string
                     ;; "gates" — the refusal crashed into "String cannot be
                     ;; cast to IFn" instead of saying what to fix.
+                    ;; The no-call recovery table names facts and effects
+                    ;; the loop knows; one it does not would never fire.
+                    (when-let [bad (seq (no-call/problems (gates/threshold :no-call-recovery)))]
+                      (throw (ex-info (str/trim (prompt/render "no-call-table-problems"
+                                                               {:problems (mapv #(-> % (update :what pr-str) (update :kind clojure.core/name)) bad)
+                                                                :facts (str/join " " (sort no-call/facts))
+                                                                :effects (str/join " " (sort no-call/effects))}))
+                                      {:problems bad})))
                     (when-let [bad (gates/provenance-problems (gates/config))]
                       (throw (ex-info (str ":provenance must be a non-empty vector of "
                                            "strings naming the bead, finding or run behind "

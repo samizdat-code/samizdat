@@ -44,6 +44,7 @@
             [clojure.tools.logging :as log]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.toolerr :as toolerr]
+            [samizdat.cancel :as cancel]
             [samizdat.lexicon :as lexicon]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]
@@ -334,7 +335,9 @@
   (let [notices (when (string? (:result r))
                   (keep (fn [[what f]]
                           (try (f)
-                               (catch Throwable e (log/warn (str "jobs: no " what ":") (ex-message e)))))
+                               (catch Throwable e
+                                 (when (cancel/control-signal? e) (throw e))
+                                 (log/warn (str "jobs: no " what ":") (ex-message e)))))
                         [["exit notice" #(jobs/exit-notice run-id (:id branch))]
                          ["wait notice" #(jobs/wait-notice conn run-id (:id branch))]]))]
     (if (seq notices)
@@ -355,15 +358,29 @@
         outcome (cond
                   denied {:ok (base/malformed branch denied)}
                   blocked {:ok blocked}
-                  :else (try {:ok (retrying ctx)}
-                             (catch Throwable e {:threw e})))]
+                  :else (try (let [r (retrying ctx)]
+                               ;; A cancel that landed during a host call the
+                               ;; tool could not interrupt comes back as a
+                               ;; normal return: thrown here, before anything
+                               ;; below treats the call as one that ran.
+                               (cancel/after-blocking!)
+                               {:ok r})
+                             (catch Throwable e
+                               ;; A cancel travels on untouched (samizdat.cancel):
+                               ;; caught here it became a :mechanics result, and
+                               ;; the flow observation below still ran for a
+                               ;; call that was stopped.
+                               (when (cancel/control-signal? e) (throw e))
+                               {:threw e})))]
     ;; And what it read lowers it: a call that ran, whatever it found. One
     ;; refused before it ran (:mechanics) brought nothing in.
     (when (and (not denied) (not blocked) (flow-branch? ctx)
                (not= :mechanics (get-in outcome [:ok :category])))
       (flow/observe! ctx (flow/delta flow/table tool-name (:args ctx)) tool-name)
       (try (observe-files! ctx (:ok outcome))
-           (catch Throwable e (log/warn "flow: could not label files:" (ex-message e)))))
+           (catch Throwable e
+             (when (cancel/control-signal? e) (throw e))
+             (log/warn "flow: could not label files:" (ex-message e)))))
     (if-let [e (:threw outcome)]
       (do (log/warn "tool" tool-name "threw:" (ex-message e))
           (redact-result
@@ -384,7 +401,9 @@
               ;; they say reaches the branch through the directive queue at
               ;; its next boundary, not in this result.
               (try (hooks/after-tool! ctx r)
-                   (catch Throwable e (log/warn "hooks:" (ex-message e))))
+                   (catch Throwable e
+                     (when (cancel/control-signal? e) (throw e))
+                     (log/warn "hooks:" (ex-message e))))
               (redact-result (with-job-notice ctx r) known)))))))
 
 (defn- operator-refusal
@@ -456,8 +475,8 @@
 
 (defn run-batched
   "Run a reply's earlier calls in the order sent, up to :max-extra, each on the branch the
-  one before left, as the lean harnesses do. Returns {:text :ran-names :still-dropped
-  :branch}; a refused call counts as not run."
+  one before left, as the lean harnesses do. Returns {:text :ran-names :outcomes
+  :still-dropped :branch}; a refused call counts as not run."
   [ctx {:keys [dropped dropped-calls]}]
   (let [{:keys [max-extra result-chars]} (gates/threshold :call-batch)
         step (fn [{:keys [ran still branch] :as acc} call]
@@ -468,11 +487,19 @@
                      (assoc acc
                             :branch (or (:branch r) branch)
                             :ran (conj ran {:name (:name call)
-                                            :result (subs out 0 (min result-chars (count out)))})))
+                                            :result (subs out 0 (min result-chars (count out)))
+                                            ;; The whole envelope, for the loop to
+                                            ;; account for like any other call.
+                                            :outcome (assoc (dissoc r :branch)
+                                                            :tool (:name call)
+                                                            :args (:args call))})))
                    (assoc acc :still (conj still (:name call))))))
         {:keys [ran still branch]} (reduce step {:ran [] :still [] :branch (:branch ctx)} dropped-calls)]
-    {:text (if (seq ran) (prompt/render "calls-batched" {:calls ran}) "")
+    {:text (if (seq ran) (prompt/render "calls-batched" {:calls (mapv #(dissoc % :outcome) ran)}) "")
      :ran-names (mapv :name ran)
+     ;; Each executed call's own result — category, progress, artifact,
+     ;; failure, thesis — in the order it ran (review 2026-11-30 finding 2).
+     :outcomes (mapv :outcome ran)
      :branch branch
      :still-dropped (if dropped-calls still (vec dropped))}))
 

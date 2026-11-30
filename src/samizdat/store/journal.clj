@@ -116,7 +116,8 @@
   [conn run-id {:keys [branch-id turn tool-name args result category
                        parse-error auto-repaired assistant-text reasoning-text
                        usage policy-refusal? prefix forced-tool forced-via
-                       elapsed-ms first-content-ms attempts model-change task-id full-result]}]
+                       elapsed-ms first-content-ms attempts model-change task-id full-result
+                       batched? timeout?]}]
   (db/with-writer
     (db/execute! conn
                    ["INSERT INTO turns (run_id, branch_id, turn, tool_name, args, result,
@@ -127,8 +128,9 @@
                                         policy_refusal,
                                         prefix_stable_chars, prefix_chars, prefix_change,
                                         forced_tool, forced_via, elapsed_ms, request_hash,
-                                        task_id, full_result, first_content_ms, call_attempts)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                        task_id, full_result, first_content_ms, call_attempts,
+                                        batched, timed_out)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                     run-id branch-id turn (str tool-name) (js (or args {}))
                     (str result) (some-> category name) parse-error
                     (if auto-repaired 1 0)
@@ -169,7 +171,13 @@
                     ;; How the call went (migration v61): nil when there
                     ;; was no call, or it was not streamed.
                     (some-> first-content-ms long)
-                    (some-> attempts long)]))
+                    (some-> attempts long)
+                    ;; A call the reply batched before its last (migration
+                    ;; v65).
+                    (if batched? 1 0)
+                    ;; Whether THIS call timed out (migration v65): nil when
+                    ;; the row records no call's outcome.
+                    (when (some? timeout?) (if timeout? 1 0))]))
   ;; WHAT THE BRANCH IS RUNNING ON, on the turn it learned it
   ;; (karamazov-a28w). The loop marks the branch when the provider-reported
   ;; model is first seen or changes, so this is once per agent rather than a
@@ -521,7 +529,7 @@
                       category, parse_error, auto_repaired, created_at,
                       prompt_tokens, cache_hit_tokens, completion_tokens, elapsed_ms,
                       first_content_ms, call_attempts,
-                      prefix_change, forced_tool, forced_via
+                      prefix_change, forced_tool, forced_via, batched, timed_out
                  FROM turns
                 WHERE run_id = ? AND branch_id = ? AND id > ?
                 ORDER BY turn, id"
@@ -824,8 +832,9 @@
   row, or nil. For a reader that watches the whole run, the supervisor, whose
   bare `t12` may be any branch's."
   [conn run-id turn]
+  ;; The model turn's own row, not a call it batched (migration v65).
   (db/fetch-one conn ["SELECT * FROM turns WHERE run_id = ? AND turn = ?
-                       ORDER BY id LIMIT 1" run-id turn]))
+                       ORDER BY batched, id LIMIT 1" run-id turn]))
 
 (defn branch-turn
   "One turn of one branch, whole.
@@ -836,10 +845,21 @@
   what `t8` referred to, and cross-branch reading is what the shared-artifact
   block and the settled-state ledger are for."
   [conn run-id branch-id turn]
+  ;; The model turn's own row, which carries what it said and the combined
+  ;; result it read; the calls it batched are `batched-calls`.
   (db/fetch-one conn ["SELECT * FROM turns
                        WHERE run_id = ? AND branch_id = ? AND turn = ?
-                       ORDER BY id LIMIT 1"
+                       ORDER BY batched, id LIMIT 1"
                       run-id branch-id turn]))
+
+(defn batched-calls
+  "The calls a branch's model turn batched before its last, in the order they
+  ran (migration v65): tool, args, category, result."
+  [conn run-id branch-id turn]
+  (db/fetch conn ["SELECT tool_name, args, category, result FROM turns
+                   WHERE run_id = ? AND branch_id = ? AND turn = ? AND batched = 1
+                   ORDER BY id"
+                  run-id branch-id turn]))
 
 (defn search-turns
   "Search one branch's user-facing turn text, returning bounded previews.

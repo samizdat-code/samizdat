@@ -152,6 +152,21 @@
     (image/stop! im))
   nil)
 
+(defn current-image
+  "The image live for `root` now, or nil. What a deferred release captures, so
+  it frees that image and not a later one (release-image!)."
+  [root]
+  (get @images root))
+
+(defn release-image!
+  "Release `root`'s image only if it is still `im`. A teardown deferred past
+  a cancelled turn can fire minutes later, after another run on the same
+  project started an image of its own; release! by root would stop that one."
+  [root im]
+  (when (and im (identical? im (get @images root)))
+    (release! root))
+  nil)
+
 (defn image-port
   "The port of the live image for `ctx`'s root, or nil when none is up. For a
   caller that wants to know whether an image survived something."

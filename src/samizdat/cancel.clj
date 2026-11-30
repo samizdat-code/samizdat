@@ -133,6 +133,16 @@
       (do (cancel) [:timeout])
       r)))
 
+(defn await-settled
+  "Wait up to `ms` for a started task to terminate, true when it did. Never
+  throws and never cancels: the wait is compelled, so it holds even when the
+  CALLER's own task is the one being cancelled — which is exactly when a
+  driver needs to know its children have stopped before it frees what they
+  use. Parks on a fiber, blocks on a plain thread."
+  [{:keys [signal]} ms]
+  (try (not= ::pending (ebb/? (ebb/compel (ebb/timeout signal (max 0 ms) ::pending))))
+       (catch Throwable _ false)))
+
 (defn await-unless
   "Park on a started task's signal, asking `stalled?` every `slice-ms`.
   Returns its [:ok v] or [:err e], or [:stalled] after asking it to stop the
