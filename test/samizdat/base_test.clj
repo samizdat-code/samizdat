@@ -479,7 +479,12 @@
                  "How the guard recognises a HARNESS namespace in a
                   `(require … :reload)` — the hot-load half of the same
                   escape. Same reasoning; a run that could edit this could
-                  rename its way past it."}}
+                  rename its way past it."
+                 "jolt\\.reload([^\\w-]|$)"
+                 "How the guard recognises a reach for jolt.reload, whose
+                  reload walks the harness image's own source roots. Same
+                  reasoning as the line above: a guard the guarded thing can
+                  edit is not a guard."}}
 
    "src/samizdat/repl/route.clj"
    {:vocabulary {"posix_spawn|Operation not permitted|Permission denied|EPERM"

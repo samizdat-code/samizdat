@@ -198,6 +198,27 @@
       (is (str/includes? (:result r) "Adopted")))
     (is (str/includes? (:result (run root {:action "list"})) "Nothing on offer"))))
 
+(deftest showing-an-edn-offer-lists-what-it-changes-not-both-files
+  ;; gates.edn alone is thousands of lines: printing the offered text and the
+  ;; project's copy whole asks the supervisor to diff them by eye.
+  (with-project [root _ nil nil]
+    (let [template (us/template :policy "phases")
+          older (pr-str (assoc (edn/read-string template) :samizdat-test/old-key 1))]
+      (as-if-seen! root :policy "phases" older)
+      (spit (file root "phases.edn") older)
+      (let [r (:result (run root {:action "show" :kind "policy" :name "phases"}))]
+        (is (str/includes? r "- [:samizdat-test/old-key] 1") r)
+        (is (< (count r) (/ (count template) 4)) "not the files whole")
+        (is (not (str/includes? r (subs template 0 200))))))))
+
+(deftest an-offer-that-is-not-data-is-still-shown-whole
+  (with-project [root _ nil nil]
+    (as-if-seen! root :prompt "critic" "The critic, as an older release had it.")
+    (spit (file root "prompts/critic.md") "The critic, as an older release had it.")
+    (let [r (:result (run root {:action "show" :kind "prompt" :name "critic"}))]
+      (is (str/includes? r (us/template :prompt "critic")))
+      (is (str/includes? r "The critic, as an older release had it.")))))
+
 ;; --- what is taken without asking (karamazov-3vu1.12) -------------------------
 ;;
 ;; A project whose copy is the template it last saw made no choice an update

@@ -52,6 +52,7 @@
             [samizdat.repl :as repl]
             [samizdat.repl.guard :as guard]
             [samizdat.repl.image :as image]
+            [samizdat.repl.reload :as reload]
             [samizdat.security.confine :as confine]
             [samizdat.security.sandbox :as sandbox]
             [samizdat.userspace :as userspace]
@@ -124,7 +125,17 @@
               ;; never replacing, like the harness image's.
               (let [roots (repl/declared-roots root)]
                 (image/eval-in im (str "(jolt.host/set-source-roots! (into (vec (jolt.host/source-roots)) "
-                                       "(remove (set (jolt.host/source-roots)) " (pr-str roots) ")))")))
+                                       "(remove (set (jolt.host/source-roots)) " (pr-str roots) ")))"))
+                ;; THE RELOAD BASELINE, taken now: the eval tool's `reload`
+                ;; reloads what changed since this point, so an edit made
+                ;; before the first reload is still seen. Over the project's
+                ;; own roots only — jolt.reload's auto-init would walk every
+                ;; dependency's too, and it is switched off in the image's
+                ;; environment (image/start!). Best effort: a jolt without
+                ;; jolt.reload answers {:unavailable true} and starts anyway.
+                (let [r (reload/outcome (image/eval-in im (reload/init-source roots)))]
+                  (when (:error r)
+                    (log/warn "jolt.reload init in the project image failed:" (:error r)))))
               (swap! images assoc root im)
               im)))))
 

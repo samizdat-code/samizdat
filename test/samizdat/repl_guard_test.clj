@@ -123,7 +123,8 @@
 
 (deftest the-rules-are-enumerable-with-what-each-catches
   (let [rules (guard/rules)]
-    (is (= #{:process-exit :kernel-source-write :harness-reload :entry-point-call}
+    (is (= #{:process-exit :kernel-source-write :harness-reload :harness-reloader
+             :entry-point-call}
            (set (map :name rules))))
     (is (every? (comp string? :doc) rules) "each says what it catches")))
 

@@ -15,7 +15,9 @@
  ;; cannot create its AOT cache runs without one instead of dying, which a
  ;; sandboxed image needs (jolt-lang/jolt#1335); and a set or map literal
  ;; whose computed keys collide throws, as on the JVM.
- :jolt/min-version "0.8.25"
+ ;; 0.8.32: jolt.reload (jolt-lang/jolt#1898), which the eval tool's `reload`
+ ;; runs in the project image (samizdat.repl.reload).
+ :jolt/min-version "0.8.32"
 
  :paths ["src" "resources"]
 
@@ -104,6 +106,14 @@
         io.github.jlt-commons/jolt-lsp
         {:git/url "https://github.com/jlt-commons/jolt-lsp"
          :git/sha "5d4ff672a7fe5665e36f963ced008fff660c5297"}
+
+        ;; structural diff of EDN data (editscript, EPL): `adopt show` lists
+        ;; what an offered manifest or policy changes path by path rather
+        ;; than printing both files whole. Pure .cljc, no deps. No release
+        ;; tags upstream; this sha is the 0.8.0 release commit.
+        juji/editscript
+        {:git/url "https://github.com/juji-io/editscript"
+         :git/sha "0692e0e7c32b6202af8d5353fecd56ac2a9af95c"}
 
         io.github.jlt-commons/augur
         {:git/url "https://github.com/jlt-commons/augur"

@@ -27,6 +27,8 @@
   reason, so it is not offered again)."
   (:require [clojure.string :as str]
             [samizdat.agent.tools.base :as base]
+            [samizdat.agent.gates :as gates]
+            [samizdat.edn-diff :as edn-diff]
             [samizdat.prompt :as prompt]
             [samizdat.userspace :as userspace]))
 
@@ -46,6 +48,23 @@
 (defn- current-text [o]
   (some-> (userspace/project-path (:kind o) (:name o))
           java.io.File. (#(when (.isFile %) (slurp %)))))
+
+(defn- shown-offer
+  "What `adopt show` puts in front of the supervisor for offer `o`: the
+  offered text and the project's current copy, or — when both are EDN data
+  and they differ by no more than gates.edn :offer-diff :max-edits — the
+  path-by-path change instead (samizdat.edn-diff). A manifest or policy
+  offer is otherwise two whole files to compare by eye; gates.edn is
+  thousands of lines."
+  [o]
+  (let [text (userspace/offer-text o)
+        current (when-not (= :new (:offer o)) (current-text o))
+        {:keys [max-edits value-chars]} (gates/threshold :offer-diff)
+        es (when current (edn-diff/edits current text))]
+    (if (and es (<= (count es) (or max-edits 0)))
+      {:diff (if (seq es) (edn-diff/render es {:value-chars value-chars}) "")
+       :edits (count es) :same (empty? es)}
+      {:text text :current current})))
 
 (defmethod base/run-tool "adopt" [{:keys [branch] :as ctx}]
   (let [action (some-> (base/arg ctx :action) str str/trim str/lower-case not-empty)
@@ -68,10 +87,7 @@
         (named
          #(if-let [o (some (fn [o] (when (and (= kind (:kind o)) (= nm (:name o))) o))
                            (userspace/offers))]
-            (base/ok branch (msg (assoc (offer-ctx o) :showing true
-                                        :text (userspace/offer-text o)
-                                        :current (when-not (= :new (:offer o))
-                                                   (current-text o)))))
+            (base/ok branch (msg (merge (offer-ctx o) {:showing true} (shown-offer o))))
             (base/malformed branch (msg {:no-offer true :kind kind-s :name nm}))))
 
         "take"

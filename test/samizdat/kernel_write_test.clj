@@ -44,6 +44,17 @@
   (is (guard/kernel-write? (f "(require 'samizdat.agent.tools.introspect :reload)")))
   (is (guard/kernel-write? (f "(require '[samizdat.repl :as r] :reload-all)"))))
 
+(deftest jolt-reload-in-the-harness-image-is-a-kernel-write
+  ;; jolt.reload reloads every changed file under the image's source roots,
+  ;; which in the harness image are samizdat's own: the same escape as
+  ;; `(require 'samizdat.x :reload)` without naming any samizdat namespace.
+  (is (guard/kernel-write? (f "(jolt.reload/reload)")))
+  (is (guard/kernel-write? (f "(require '[jolt.reload :as r])")))
+  (is (guard/kernel-write? (f "(let [r (requiring-resolve 'jolt.reload/reload)] (r {:only :all}))")))
+  (is (= :harness-reloader (:rule (first (guard/kernel-writes (f "(jolt.reload/unload)"))))))
+  (testing "text that mentions it is not a reach for it"
+    (is (not (guard/kernel-write? (f "(println \"see jolt.reload\")"))))))
+
 (deftest the-supervisors-actual-job-is-not-refused
   ;; resources/ IS the editing surface. A guard that refuses it refuses the
   ;; role, which is a worse outcome than the one it prevents.

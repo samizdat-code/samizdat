@@ -261,7 +261,11 @@
         ;; reads its dependencies from them and writes only its AOT cache.
         cenv (confine/confined-env (System/getenv "HOME") root)
         _ (doseq [d (vals cenv)] (try (fs/create-dirs d) (catch Throwable _ nil)))
-        env (merge (secrets/scrub-env (into {} (System/getenv))) cenv)
+        env (merge (secrets/scrub-env (into {} (System/getenv))) cenv
+                   ;; route/image-for! initialises jolt.reload over the
+                   ;; project's own roots; loading it must not first walk
+                   ;; every dependency's (repl.reload).
+                   {"JOLT_RELOAD_AUTO_INIT" "false"})
         ;; The deny list classified for bwrap, which hides a directory and a
         ;; file differently and cannot mount over a path that is not there;
         ;; seatbelt reads the plain list and ignores the classification.

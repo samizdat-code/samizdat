@@ -282,6 +282,8 @@
             [samizdat.code-metrics-test]
             [samizdat.shell-writes-test]
             [samizdat.repl-restart-test]
+            [samizdat.edn-diff-test]
+            [samizdat.repl-reload-test]
             [samizdat.load-on-write-test]
             [samizdat.lean-style-test]
             [samizdat.lean-extras-test]
@@ -384,6 +386,8 @@
     samizdat.code-metrics-test
     samizdat.shell-writes-test
     samizdat.repl-restart-test
+    samizdat.edn-diff-test
+    samizdat.repl-reload-test
     samizdat.load-on-write-test
     samizdat.lean-style-test
     samizdat.lean-extras-test

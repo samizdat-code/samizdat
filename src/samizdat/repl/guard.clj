@@ -86,6 +86,10 @@
   and refusing those would refuse the whole point of the role."
   #"(^|/)src/")
 
+(def ^:private reloader-re
+  "A head or argument naming jolt.reload or one of its vars."
+  #"jolt\.reload([^\w-]|$)")
+
 (def effect-calls
   "Calls whose effect leaves the evaluation, by kind (karamazov-0e2c.21,
   after xi's scan-code): starting a process, putting bytes on disk or moving
@@ -173,7 +177,12 @@
                                :when (and (string? a) (re-find kernel-path-re a))]
                            [:src-path-arg i a])
                          (for [a (rest x) :when (re-find #"samizdat" (str a))]
-                           [:harness-ref i a]))))
+                           [:harness-ref i a])
+                         ;; A SYMBOL naming it, anywhere in the head or an
+                         ;; argument: text that mentions it is not a reach.
+                         (for [a x :when (some #(and (symbol? %) (re-find reloader-re (str %)))
+                                               (tree-seq coll? seq a))]
+                           [:reloader-ref i a]))))
              executed))
      (keep-indexed (fn [i x]
                      (when (call? x) [:any-call i (first x) (name (first x))]))
@@ -195,6 +204,10 @@
      :where [[:call ?f require] [:keyword-arg ?f ?flag] [:harness-ref ?f ?ns]]
      :if [:in ?flag #{:reload :reload-all}]
      :on ?ns}
+    {:name :harness-reloader
+     :doc "reaches jolt.reload, which reloads the harness's own source roots"
+     :where [[:call ?f ?head] [:reloader-ref ?f ?x]]
+     :on ?x}
     {:name :entry-point-call
      :doc "calls an entry point"
      :where [[:any-call ?f ?head "-main"]]
@@ -219,6 +232,10 @@
   :harness-reload is a require carrying :reload or :reload-all and naming a
   samizdat namespace — the second half of the observed escape, since a
   patched file is only dangerous once it is in the running image.
+  :harness-reloader is any executed call whose head or an argument names
+  jolt.reload: its reload walks the image's source roots, which here are
+  samizdat's, so it is the same hot-load without a samizdat name to match.
+  The project image is where it belongs (the eval tool's `reload`).
   :entry-point-call is a -main in head position anywhere, bodies included,
   because the exit is inside the callee where no symbol check can see it."
   []
@@ -253,7 +270,7 @@
   "The kernel-write findings on `form` — a write to harness source, or a
   hot-load of a harness namespace — for the refusal to name."
   [form]
-  (fired form #{:kernel-source-write :harness-reload}))
+  (fired form #{:kernel-source-write :harness-reload :harness-reloader}))
 
 (defn kernel-write?
   "Whether `form` writes to harness source, or hot-loads a harness namespace

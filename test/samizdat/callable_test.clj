@@ -24,7 +24,9 @@
    :output [:map [:lines :int]]
    :examples [{:in {:path \"a.clj\"} :out {:lines 2}}]}
   (fn [_ {:keys [path]}]
-    {:lines (count (clojure.string/split-lines (callable/tool \"read_file\" {:path path})))}))
+    (let [text (callable/tool \"read_file\" {:path path})]
+      ;; Not text passes through, so a test can make the OUTPUT not fit.
+      {:lines (if (string? text) (count (clojure.string/split-lines text)) text)})))
 
 (cell/defcell :lexcheck/not-callable
   {:doc \"A workflow cell.\" :pure true}
@@ -75,8 +77,13 @@
       (is (:error r))
       (is (empty? @seen))))
   (testing "output that does not fit is an error, not a value"
-    (let [r (callable/invoke! :lexcheck/line-count {:path "a"} (fn [_ _] nil))]
-      (is (:error r)))))
+    ;; {:lines :not-text} against [:map [:lines :int]]. It used to hand the
+    ;; cell nil and rely on split-lines throwing, which jolt 0.8.32 no longer
+    ;; does (nil is punned in string functions) — so it never reached the
+    ;; output schema at all.
+    (let [r (callable/invoke! :lexcheck/line-count {:path "a"} (fn [_ _] :not-text))]
+      (is (:error r))
+      (is (not (contains? r :value))))))
 
 (deftest a-workflow-cell-cannot-be-called
   (is (:error (callable/invoke! :lexcheck/not-callable {} (runner (atom []))))))
