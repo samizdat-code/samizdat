@@ -598,6 +598,11 @@
                                   (cond-> response
                                     (nil? (:wire response)) (assoc :wire wire)))}
                      (catch Throwable e
+                       ;; A CANCEL IS NOT A FAILED CALL (samizdat.cancel): made a
+                       ;; value here, it reached the retry and journal steps
+                       ;; below as `the call failed`, and whether the turn then
+                       ;; stopped depended on where the next check happened to be.
+                       (when (cancel/control-signal? e) (throw e))
                        ;; The reason travels with the failure. `provider-error-step`
                        ;; counts it, and an empty reply wants a different response
                        ;; from a refused connection: more tokens or reasoning off,

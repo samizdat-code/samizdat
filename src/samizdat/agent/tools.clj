@@ -44,6 +44,7 @@
             [clojure.tools.logging :as log]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.toolerr :as toolerr]
+            [samizdat.cancel :as cancel]
             [samizdat.lexicon :as lexicon]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]
@@ -356,7 +357,13 @@
                   denied {:ok (base/malformed branch denied)}
                   blocked {:ok blocked}
                   :else (try {:ok (retrying ctx)}
-                             (catch Throwable e {:threw e})))]
+                             (catch Throwable e
+                               ;; A cancel travels on untouched (samizdat.cancel):
+                               ;; caught here it became a :mechanics result, and
+                               ;; the flow observation below still ran for a
+                               ;; call that was stopped.
+                               (when (cancel/control-signal? e) (throw e))
+                               {:threw e})))]
     ;; And what it read lowers it: a call that ran, whatever it found. One
     ;; refused before it ran (:mechanics) brought nothing in.
     (when (and (not denied) (not blocked) (flow-branch? ctx)
