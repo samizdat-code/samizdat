@@ -11,6 +11,7 @@
             [samizdat.agent.infer :as infer]
             [samizdat.agent.loop :as aloop]
             [samizdat.agent.state :as state]
+            [samizdat.cancel :as cancel]
             [samizdat.store.db :as db]
             [samizdat.store.journal :as journal]
             [samizdat.store.runs :as runs]
@@ -50,9 +51,13 @@
               (fn [_] (throw (InterruptedException. "cancelled"))))
   (.addMethod ^clojure.lang.MultiFn base/run-tool "fail_probe"
               (fn [_] (throw (ex-info "broke" {}))))
+  ;; A host call the cancel cannot reach: it returns normally, late.
+  (.addMethod ^clojure.lang.MultiFn base/run-tool "slow_probe"
+              (fn [{:keys [branch]}] (Thread/sleep 300) {:result "done" :category :success :branch branch}))
   (try (f)
        (finally (remove-method base/run-tool "cancel_probe")
-                (remove-method base/run-tool "fail_probe"))))
+                (remove-method base/run-tool "fail_probe")
+                (remove-method base/run-tool "slow_probe"))))
 
 (use-fixtures :each with-probes)
 
@@ -87,3 +92,18 @@
           (is (empty? (journal/turns c rid)) "no turn row")
           (is (seq (journal/notes c rid :dispatch)) "the in-flight note is there")))
       (finally (db/close c)))))
+
+(deftest a-call-that-returns-after-a-cancel-is-still-cancelled
+  ;; The cancel lands while the tool is in a host call that cannot see it, and
+  ;; the tool returns normally. Nothing after the call may run as if it had
+  ;; not been cancelled.
+  (let [observed (atom 0)]
+    (with-redefs [flow/observe! (fn [& _] (swap! observed inc))]
+      (let [t (cancel/start! (cancel/spawn #(tools/run-tool {:run-id "R1" :branch {:id "B1"} :args {}
+                                                             :tool-name "slow_probe"})))]
+        (Thread/sleep 50)
+        ((:cancel t))
+        (let [[tag e] (deref (:done t) 3000 [:timeout nil])]
+          (is (= :err tag) (pr-str tag))
+          (is (cancel/control-signal? e) (pr-str e))
+          (is (zero? @observed) "no flow accounting for a cancelled call"))))))

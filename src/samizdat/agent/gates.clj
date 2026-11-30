@@ -75,8 +75,29 @@
   (swap! generation inc)
   nil)
 
-(defn threshold [k]
-  (get-in (config) [k :value]))
+(defonce ^:private shipped-cache (atom nil))
+
+(defn- shipped
+  "The shipped gates.edn template, parsed once: where a key a project's table
+  lacks takes its value from."
+  []
+  (or @shipped-cache
+      (reset! shipped-cache
+              (or (some-> (userspace/template :policy "gates") edn/read-string) {}))))
+
+(defn threshold
+  "Gate `k`'s :value. A key the project's table LACKS comes from the shipped
+  template: a project that edited its gates.edn is offered later templates
+  rather than given them (userspace/offers), so its table can predate a key a
+  later release added and every caller of that key read nil — a nil grace in
+  teardown arithmetic, a nil no-call table that dropped every recovery
+  effect (review 2026-11-30). A key the project has is the project's, nil
+  value included."
+  [k]
+  (let [c (config)]
+    (if (contains? c k)
+      (get-in c [k :value])
+      (get-in (shipped) [k :value]))))
 
 (def self-grading-keys
   "The gate entries that decide how a run is SCORED rather than how it behaves.

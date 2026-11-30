@@ -308,21 +308,30 @@
   ;; image while a turn blocked in a host call had not yet seen the cancel.
   ;; Now the turns it started have terminated by the time the throw arrives.
   (let [log (atom [])
+        running (promise)
         b (state/new-branch {:id "B1" :problem "p"})]
     (with-redefs [beam/advance-branch (fn [_ b _]
+                                        (deliver running true)
                                         (Thread/sleep 300) ; a host call the cancel cannot reach
                                         (swap! log conj :terminated)
                                         b)
-                  cancel/await-or-cancel (fn [& _] (Thread/sleep 50)
+                  ;; Breaks once the turn is in its host call, not on a clock.
+                  cancel/await-or-cancel (fn [& _] (deref running 5000 nil)
                                            (throw (ex-info "the barrier broke" {})))]
       (is (thrown? Exception (beam/advance-all (assoc (ctx 5000) :teardown-grace-ms 5000) [b] 1)))
       (is (= [:terminated] @log) "terminated before advance-all returned"))))
 
 (deftest a-turn-past-the-grace-is-left-registered-not-forgotten
+  ;; The barrier breaks only once the turn is IN its host call: cancelled
+  ;; before its body starts, a turn ends at once and is rightly not kept,
+  ;; which under a loaded suite is what this raced into.
   (let [b (state/new-branch {:id "B1" :problem "p"})
-        c (assoc (ctx 5000) :teardown-grace-ms 50)]
-    (with-redefs [beam/advance-branch (fn [_ b _] (Thread/sleep 600) b)
-                  cancel/await-or-cancel (fn [& _] (throw (ex-info "the barrier broke" {})))]
+        c (assoc (ctx 5000) :teardown-grace-ms 50)
+        running (promise)]
+    (with-redefs [beam/advance-branch (fn [_ b _] (deliver running true) (Thread/sleep 600) b)
+                  cancel/await-or-cancel (fn [& _]
+                                           (deref running 5000 nil)
+                                           (throw (ex-info "the barrier broke" {})))]
       (let [t0 (now)]
         (is (thrown? Exception (beam/advance-all c [b] 1)))
         (is (< (- (now) t0) 500) "bounded by the grace, not the turn")

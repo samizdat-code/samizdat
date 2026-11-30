@@ -1,0 +1,3 @@
+:no-call-recovery in gates.edn would not work as written:
+{% for p in problems %}- {% if p.kind = "unknown-fact" %}{{p.what}} is not a fact; the facts are {{facts}}{% elif p.kind = "unknown-effect" %}{{p.what}} is not an effect; the effects are {{effects}}{% elif p.kind = "no-prompt" %}{{p.what}} names no :prompt{% elif p.kind = "not-a-pair" %}{{p.what}} is not a [condition {:prompt name}] pair{% elif p.kind = "not-arity" %}{{p.what}}: :not takes one condition{% elif p.kind = "messages-shape" %}:messages must be a vector of [condition {:prompt name}]{% elif p.kind = "effects-shape" %}:effects must be a map of effect to condition{% else %}{{p.what}} is not a condition — a fact, [:not c], [:any c ...] or [:all c ...]{% endif %}
+{% endfor %}

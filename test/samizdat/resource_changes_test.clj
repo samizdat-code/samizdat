@@ -291,6 +291,7 @@
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN first_content_ms"])
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN call_attempts"])
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN batched"])
+      (db/execute! conn ["ALTER TABLE turns DROP COLUMN timed_out"])
       (db/execute! conn ["ALTER TABLE tasks DROP COLUMN check_cmd"])
       (db/execute! conn ["DROP TABLE IF EXISTS sim_attempts"])
       (db/execute! conn ["DROP TABLE IF EXISTS sim_problems"])

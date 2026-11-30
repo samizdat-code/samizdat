@@ -335,7 +335,9 @@
   (let [notices (when (string? (:result r))
                   (keep (fn [[what f]]
                           (try (f)
-                               (catch Throwable e (log/warn (str "jobs: no " what ":") (ex-message e)))))
+                               (catch Throwable e
+                                 (when (cancel/control-signal? e) (throw e))
+                                 (log/warn (str "jobs: no " what ":") (ex-message e)))))
                         [["exit notice" #(jobs/exit-notice run-id (:id branch))]
                          ["wait notice" #(jobs/wait-notice conn run-id (:id branch))]]))]
     (if (seq notices)
@@ -356,7 +358,13 @@
         outcome (cond
                   denied {:ok (base/malformed branch denied)}
                   blocked {:ok blocked}
-                  :else (try {:ok (retrying ctx)}
+                  :else (try (let [r (retrying ctx)]
+                               ;; A cancel that landed during a host call the
+                               ;; tool could not interrupt comes back as a
+                               ;; normal return: thrown here, before anything
+                               ;; below treats the call as one that ran.
+                               (cancel/after-blocking!)
+                               {:ok r})
                              (catch Throwable e
                                ;; A cancel travels on untouched (samizdat.cancel):
                                ;; caught here it became a :mechanics result, and
@@ -370,7 +378,9 @@
                (not= :mechanics (get-in outcome [:ok :category])))
       (flow/observe! ctx (flow/delta flow/table tool-name (:args ctx)) tool-name)
       (try (observe-files! ctx (:ok outcome))
-           (catch Throwable e (log/warn "flow: could not label files:" (ex-message e)))))
+           (catch Throwable e
+             (when (cancel/control-signal? e) (throw e))
+             (log/warn "flow: could not label files:" (ex-message e)))))
     (if-let [e (:threw outcome)]
       (do (log/warn "tool" tool-name "threw:" (ex-message e))
           (redact-result
@@ -391,7 +401,9 @@
               ;; they say reaches the branch through the directive queue at
               ;; its next boundary, not in this result.
               (try (hooks/after-tool! ctx r)
-                   (catch Throwable e (log/warn "hooks:" (ex-message e))))
+                   (catch Throwable e
+                     (when (cancel/control-signal? e) (throw e))
+                     (log/warn "hooks:" (ex-message e))))
               (redact-result (with-job-notice ctx r) known)))))))
 
 (defn- operator-refusal

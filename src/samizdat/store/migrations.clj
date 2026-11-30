@@ -1363,10 +1363,17 @@
   2). A reply may send several calls and the loop runs the earlier ones
   before the last; only the last had a row, so an earlier failure never
   reached the counters resume rebuilds, and an earlier artifact or claim was
-  lost. `batched` marks the extra rows. Their `result` is empty — the text is
-  already in the combined result the model read on the last call's row, so
-  replaying the conversation is unchanged — and `full_result` keeps theirs."
-  ["ALTER TABLE turns ADD COLUMN batched INTEGER NOT NULL DEFAULT 0"])
+  lost. `batched` marks the extra rows; each has its own text, and resume's
+  conversation replay skips them because the last call's row already carries
+  the combined result the model read.
+
+  `timed_out` journals the timeout flag itself. Storm replay used to find a
+  timeout by matching the result text, and the last call's combined text
+  carries a batched call's timeout message, so a resumed branch marked the
+  wrong call. NULL on rows from before this migration, which keep the text
+  match."
+  ["ALTER TABLE turns ADD COLUMN batched INTEGER NOT NULL DEFAULT 0"
+   "ALTER TABLE turns ADD COLUMN timed_out INTEGER"])
 
 (def migrations
   "Ordered. Index 0 is migration 1; PRAGMA user_version holds the count applied."

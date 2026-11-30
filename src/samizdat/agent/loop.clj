@@ -50,6 +50,7 @@
             [samizdat.agent.corrections :as corrections]
             [samizdat.agent.compaction :as cmp]
             [samizdat.agent.gates :as gates]
+            [samizdat.agent.no-call :as no-call]
             [samizdat.agent.handoff :as handoff]
             [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.agent.infer :as infer]
@@ -974,27 +975,11 @@
      :no-call (nil? parsed)
      :repeat (>= streak (or (:repeat-at ladder) 2))}))
 
-(defn- holds?
-  "Whether `c` — a fact keyword, [:not c], [:any c ...] or [:all c ...] —
-  holds over `facts`."
-  [c facts]
-  (cond
-    (keyword? c) (boolean (get facts c))
-    (vector? c) (let [[op & cs] c]
-                  (case op
-                    :not (not (holds? (first cs) facts))
-                    :any (boolean (some #(holds? % facts) cs))
-                    :all (every? #(holds? % facts) cs)
-                    false))
-    :else false))
-
 (defn no-call-plan
-  "What `table` (gates.edn :no-call-recovery) gives a no-call with `facts`:
-  the first message whose condition holds and the set of effects whose
-  conditions hold."
+  "What `table` (gates.edn :no-call-recovery) gives a no-call with `facts`.
+  See samizdat.agent.no-call."
   [table facts]
-  {:message (some (fn [[c spec]] (when (holds? c facts) spec)) (:messages table))
-   :effects (set (keep (fn [[effect c]] (when (holds? c facts) effect)) (:effects table)))})
+  (no-call/plan table facts))
 
 (defn no-call-step
   "No usable call. Say exactly what was wrong; a bare \"try again\" produces
@@ -1010,7 +995,10 @@
   (let [facts (no-call-facts branch step)
         {:keys [message effects]} (no-call-plan (gates/threshold :no-call-recovery) facts)
         streak (:streak facts)
-        msg (str/trim (prompt/render (:prompt message "no-call-missing")
+        ;; A table whose messages name nothing that held still answers, by
+        ;; what kind of no-call this was: no fence, or one that did not parse.
+        msg (str/trim (prompt/render (or (:prompt message)
+                                         (if (:no-call facts) "no-call-missing" "no-call-unparsed"))
                                      (merge (select-keys facts [:streak :repeats :error])
                                             (:with message))))]
     ;; The response matters most on THIS path. A turn that produced no usable
@@ -1408,10 +1396,14 @@
     (catch Throwable _ nil)))
 
 (defn- journal-outcome!
-  "What one call produced, on record: its artifact (and its entry into the
-  shared pool when it qualifies), its failure, its thesis. For every call a
+  "What one call produced, on record: its shell capture delivered, its
+  artifact (and its entry into the shared pool when it qualifies), its
+  failure, its thesis. For every call a
   turn ran, batched or last."
   [{:keys [conn run-id] :as ctx} branch turn tool result]
+  ;; Its shell capture delivered, so the delivered-capture pruning sees it.
+  (when-let [id (get-in result [:captures :id])]
+    (captures/deliver! conn id (gates/threshold :shell-logs)))
   (when-let [a (:artifact result)]
     (journal/record-artifact! conn run-id
                               (assoc a :branch-id (:id branch) :turn turn))
@@ -1444,17 +1436,19 @@
                                   :auto-repaired (:auto-repaired? parsed)})
                  (some-> response :usage :total-tokens))
   ;; THE CALLS IT BATCHED, each a row of its own and ahead of this one, in
-  ;; the order they ran (migration v65). Their text is already in this row's
-  ;; combined result, so theirs is empty — the replayed conversation is the
-  ;; one the model saw — and full_result keeps it.
+  ;; the order they ran (migration v65), with its own text: readers and storm
+  ;; replay read a row's result. Resume's conversation replay skips them,
+  ;; since this row's combined result already carries their text.
   (doseq [o (:batched-calls result)]
     (journal/record-turn! conn run-id
                           {:branch-id (:id branch) :turn turn
                            :task-id (or task-id (:id (:task branch)))
                            :tool-name (:tool o) :args (:args o)
-                           :result "" :full-result (str (:result o))
+                           :result (truncate (:result o) turn)
+                           :full-result (unclipped (:result o))
                            :category (name (or (:category o) :neutral))
                            :policy-refusal? (:policy-refusal? o)
+                           :timeout? (boolean (:timeout? o))
                            :batched? true})
     (journal-outcome! ctx branch turn (:tool o) o))
   (journal/record-turn! conn run-id
@@ -1467,6 +1461,9 @@
                          :full-result (unclipped (:result result))
                          :category (name (:category result))
                          :policy-refusal? (:policy-refusal? result)
+                         ;; This call's own flag, for storm replay (v65): the
+                         ;; combined text can carry a batched call's timeout.
+                         :timeout? (when result (boolean (:timeout? result)))
                          :auto-repaired (:auto-repaired? parsed)
                          :assistant-text said
                          :reasoning-text (:reasoning response)
@@ -1485,8 +1482,6 @@
                          :prefix (:last-prefix branch)
                          :forced-tool (:forced-tool (:last-prefix branch))
                          :forced-via (:forced-via (:last-prefix branch))})
-  (when-let [id (get-in result [:captures :id])]
-    (captures/deliver! conn id (gates/threshold :shell-logs)))
   (when (and conn run-id (:id branch))
     (executions/deliver-all! conn run-id (:id branch)
                              (assoc (gates/threshold :async) :defer? false)))

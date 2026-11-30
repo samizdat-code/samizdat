@@ -282,6 +282,8 @@
             [samizdat.code-metrics-test]
             [samizdat.shell-writes-test]
             [samizdat.repl-restart-test]
+            [samizdat.teardown-test]
+            [samizdat.gates-defaults-test]
             [samizdat.batched-accounting-test]
             [samizdat.no-call-recovery-test]
             [samizdat.cancel-passthrough-test]
@@ -389,6 +391,8 @@
     samizdat.code-metrics-test
     samizdat.shell-writes-test
     samizdat.repl-restart-test
+    samizdat.teardown-test
+    samizdat.gates-defaults-test
     samizdat.batched-accounting-test
     samizdat.no-call-recovery-test
     samizdat.cancel-passthrough-test

@@ -870,6 +870,39 @@
                  (catch Throwable e (log/warn "deferred release failed:" (ex-message e))))))))
   nil)
 
+(declare dispose-branch-engines!)
+
+(defn release-run!
+  "Free what a run's turns share — each of `branches`' engines, the run's eval
+  session, the project image at `root` — once every turn in `cancelling` has
+  ended (release-when-settled!, gates.edn :turn-teardown). THE ONE WAY a run
+  ending frees them: the round driver, run!'s and resume!'s finalizers all
+  come here, so no outer finalizer frees immediately what an inner one
+  deferred. Each part is idempotent, so a second call releases only what is
+  still held. The image is captured now and released only if it is still the
+  live one: a deferred release must not stop an image a later run started.
+  `:grace-ms` overrides the wait, for a finalizer whose round already waited."
+  [cancelling {:keys [branches repl-session root grace-ms]}]
+  (let [im (when root (route/current-image root))
+        settings (cond-> (gates/threshold :turn-teardown)
+                   grace-ms (assoc :grace-ms grace-ms))]
+    (release-when-settled!
+     cancelling settings
+     (fn []
+       (doseq [b branches] (dispose-branch-engines! b))
+       ;; The run's eval namespace does not outlive the run (provenance
+       ;; CR1-6). Best effort: a run that never made one has nothing to close.
+       (when repl-session
+         (try (repl/close-session repl-session)
+              (catch Throwable e
+                (log/warn "closing the run's eval session failed:" (ex-message e)))))
+       ;; The project image is a PROCESS rather than a namespace: closing the
+       ;; session leaves it running, holding a port and a sandbox.
+       (when root
+         (try (if im (route/release-image! root im) (route/release! root))
+              (catch Throwable e
+                (log/warn "stopping the project image failed:" (ex-message e)))))))))
+
 (defn dispose-branch-engines!
   "Release one branch's external sessions.
 
@@ -914,10 +947,18 @@
   other 70 turns. The run-end `finally` still covers everything, including
   branches still alive; this only stops a finished one holding memory it
   can no longer use."
-  [{:keys [conn run-id]} branches]
+  [{:keys [conn run-id cancelling]} branches]
   (doseq [b branches :when (not (state/active? b))]
     (runs/close-branch! conn run-id (:id b) (:status b) (:inactive-reason b))
-    (dispose-branch-engines! b)))
+    ;; NOT UNDER ITS OWN TURN. A branch abandoned because its turn stalled or
+    ;; overran is inactive while that turn may still be running in a host
+    ;; call, using the session freed here; it is released when the turn ends.
+    (let [p (some-> cancelling deref (get (:id b)))]
+      (if (and p (not (realized? p)))
+        (release-when-settled! (atom {(:id b) p})
+                               (assoc (gates/threshold :turn-teardown) :grace-ms 0)
+                               #(dispose-branch-engines! b))
+        (dispose-branch-engines! b)))))
 
 (defn finish-now?
   "Should a shipped branch end the run? Returns the winning branch, or nil to
@@ -1222,24 +1263,9 @@
         ;; by a failed round may not have seen the cancel yet; it shares these,
         ;; so they are released once every such turn has ended
         ;; (release-when-settled!, gates.edn :turn-teardown).
-        (release-when-settled!
-         (:cancelling ctx) (gates/threshold :turn-teardown)
-         (fn []
-           (doseq [b @live-branches] (dispose-branch-engines! b))
-           ;; The run's eval namespace does not outlive the run
-           ;; (provenance CR1-6). Best effort, and only for a session this
-           ;; ctx actually carries: a resume that entered here without one has
-           ;; nothing to close.
-           (when repl-session
-             (try (repl/close-session repl-session)
-                  (catch Throwable e
-                    (log/warn "closing the run's eval session failed:" (ex-message e)))))
-           ;; And the project image, which is a PROCESS rather than a namespace:
-           ;; closing the session leaves it running, holding a port and a sandbox
-           ;; for the life of the harness.
-           (try (route/release! (:root ctx))
-                (catch Throwable e
-                  (log/warn "stopping the project image failed:" (ex-message e))))))))))
+        (release-run! (:cancelling ctx)
+                      {:branches @live-branches :repl-session repl-session
+                       :root (:root ctx)})))))
 
 (defn run!
   "Run a beam to completion.
@@ -1254,7 +1280,10 @@
         current-root (atom nil)
         current-loop (atom nil)
         current-repl-session (atom nil)
-        initial-branches (atom [])]
+        initial-branches (atom [])
+        ;; {branch-id promise} of turns cancelled and not yet terminated: the
+        ;; ctx carries it to the rounds, and this finalizer waits on it too.
+        cancelling (atom {})]
     (try
       (let [;; What the CALLER asked for, kept apart from the config's numbers:
         ;; triage below may size a run below the config, never over an
@@ -1485,7 +1514,7 @@
              ;; {branch-id promise} of turns cancelled at their deadline and
              ;; not yet terminated, so advance-all never runs a branch beside
              ;; its own turn (karamazov-blt.18, RFC-013).
-             :cancelling (atom {})
+             :cancelling cancelling
              :abort abort}]
     ;; Which loop drove this run, durably: an agent reading a surprising run
     ;; back needs to know which version of itself produced it.
@@ -1571,11 +1600,12 @@
     (finally
       (when @current-run-id
         (try (run-state/run-ended! @current-run-id) (catch Throwable _ nil))
-        (doseq [b @initial-branches] (dispose-branch-engines! b))
-        (when-let [session @current-repl-session]
-          (try (repl/close-session session) (catch Throwable _ nil)))
-        (when-let [root @current-root]
-          (try (route/release! root) (catch Throwable _ nil))))))))
+        ;; Through the same coordinator as the rounds, never around it: a
+        ;; turn still cancelling keeps what it shares (release-run!). The
+        ;; rounds already waited the grace, so this one does not wait again.
+        (release-run! cancelling {:branches @initial-branches
+                                  :repl-session @current-repl-session
+                                  :root @current-root :grace-ms 0}))))))
 
 (defn summary
   "One line per branch, for logs and the run response."

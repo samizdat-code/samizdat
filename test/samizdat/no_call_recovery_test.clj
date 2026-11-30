@@ -10,6 +10,8 @@
             [clojure.test :refer [deftest is testing]]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.loop :as aloop]
+            [samizdat.agent.no-call :as no-call]
+            [samizdat.agent.tools.policy]
             [samizdat.agent.state :as state]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]))
@@ -65,3 +67,37 @@
     (let [t (assoc-in (gates/threshold :no-call-recovery) [:effects :abandon] :truncated)
           b (with-table #(no-call "cut off mid" 0 {:truncated true}) t)]
       (is (= :abandoned (:status b))))))
+
+(deftest a-table-that-names-nothing-falls-back-by-kind
+  ;; A parsed-but-invalid fence must not be told it sent no fence.
+  (let [empty-table {:messages [] :effects {}}]
+    (with-redefs [journal/record-turn! (fn [& _] nil)]
+      (let [b (with-table #(aloop/no-call-step {} (state/new-branch {:id "S0" :problem "p"}) 5
+                                               {:parsed {:parse-error "bad json"} :signals {}
+                                                :said "x" :response {}})
+                          empty-table)]
+        (is (str/includes? (last-msg b) "bad json"))))
+    (is (= (str/trim (prompt/prompt "no-call-missing"))
+           (last-msg (with-table #(no-call "prose" 0 {}) empty-table))))))
+
+(deftest a-broken-table-is-named-before-it-runs
+  (is (empty? (no-call/problems (gates/threshold :no-call-recovery))) "the shipped table is clean")
+  (is (seq (no-call/problems {:messages [[:runawy {:prompt "x"}]] :effects {}})) "an unknown fact")
+  (is (seq (no-call/problems {:messages [[:runaway {}]] :effects {}})) "a message with no prompt")
+  (is (seq (no-call/problems {:messages [] :effects {:explode :runaway}})) "an unknown effect")
+  (is (seq (no-call/problems {:messages [] :effects {:prefill [:xor :runaway]}})) "an unknown operator")
+  (testing "and a gates.edn carrying one is refused at save"
+    (let [real gates/load-config]
+      (try
+        (with-redefs [gates/load-config (fn [] (assoc-in (real) [:no-call-recovery :value :effects :explode] :runaway))]
+          (is (thrown? Exception (samizdat.agent.tools.policy/reload-and-verify! "gates"))))
+        (finally (gates/reload-config!))))))
+
+(deftest the-refusal-says-what-is-wrong-in-words
+  (let [real gates/load-config]
+    (try
+      (with-redefs [gates/load-config (fn [] (assoc-in (real) [:no-call-recovery :value :effects :explode] :runaway))]
+        (let [e (try (samizdat.agent.tools.policy/reload-and-verify! "gates") nil
+                     (catch Exception e e))]
+          (is (str/includes? (str (ex-message e)) ":explode is not an effect") (ex-message e))))
+      (finally (gates/reload-config!)))))
