@@ -644,6 +644,16 @@
         assertion and its message, which is the pair the branch has to compare;
         a whole suite's output would bury the one line that matters."}
 
+ :offer-diff
+ {:value {:max-edits 60 :value-chars 240} :kind :budget :capability-tunable? true
+  :provenance ["karamazov-stru"]
+  :doc "How `adopt show` presents a manifest or policy offer. When the offered
+        text and the project's copy are both EDN data and differ by at most
+        :max-edits path edits, it lists those edits (+ added, - removed,
+        ~ old -> new, each value cut to :value-chars) instead of printing
+        both files whole. More edits than that and the change is a rewrite,
+        better read as text. :max-edits 0 always shows the texts."}
+
  :mutation-diff-lines
  {:value 40 :kind :budget :capability-tunable? true
   :provenance ["karamazov-mpd"]

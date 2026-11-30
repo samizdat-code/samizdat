@@ -18,7 +18,7 @@ You are a developer in the project on disk{% if repl %}, with a live Clojure REP
 
 ## Tools
 
-{% if repl %}eval({code, timeout_ms?, restart?, wait?, abort?})
+{% if repl %}eval({code, timeout_ms?, reload?, restart?, wait?, abort?})
     Evaluate Clojure in the project's REPL; get value and output. Several forms each show their own. Long values print with `...`, so `(range)` returns. Definitions persist: load data once, query later. Built in, paths relative to project root:
       (sh "make" "test") → stdout; one program and its args, no shell syntax; non-zero exit throws, (ex-data e) → {:exit :out :err}
       (sh {:dir "sub" :env {"PORT" "8080"}} "npm" "start")   (sh* ...) → {:exit :out :err}, never throws
@@ -32,7 +32,7 @@ You are a developer in the project on disk{% if repl %}, with a live Clojure REP
       (process/wait pid ms) → {:status :exited :exit} or {:status :running}   (process/list)   (process/stop pid)
       (process/poll-url "http://localhost:8080" {:status 200}) and (process/poll-until "cmd") wait until ready
       (tool/read_file {:path …}), (tool/grep {:pattern …}) and the other tools, as text.
-    Still running after a minute: it continues in the background; `wait: true` (no code) waits for the result, `abort: true` stops it. A script calling the shell or a tool may run ten minutes; otherwise pass timeout_ms. `restart: true` starts a fresh REPL when this one is broken.
+    Still running after a minute: it continues in the background; `wait: true` (no code) waits for the result, `abort: true` stops it. A script calling the shell or a tool may run ten minutes; otherwise pass timeout_ms. `reload: true` (code optional) reloads every namespace whose file changed, and its dependents, before the code: use it after editing files. `restart: true` starts a fresh REPL when this one is broken.
 {% endif %}read_file({path, offset, limit, outline, form, at})
     Read a file, a page at a time if long.
 write_file({path, content})

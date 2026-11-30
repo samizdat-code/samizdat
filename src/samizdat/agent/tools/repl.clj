@@ -46,6 +46,7 @@
             [samizdat.lexicon :as lexicon]
             [samizdat.prompt :as prompt]
             [samizdat.repl :as repl]
+            [samizdat.repl.reload :as reload]
             [samizdat.repl.route :as route]
             [samizdat.security.secrets :as secrets]
             [samizdat.store.journal :as journal]))
@@ -136,6 +137,39 @@
               (bridge/answer r))))))))
 
 (declare result-of)
+
+(defn- reloaded
+  "Run jolt.reload at `mode` scope in `ctx`'s image before its code, and say
+  what happened: {:line text :stop? bool :failed? bool}. `:stop?` means the
+  code must not run — the image is half-loaded, or the reload was refused.
+  `code?` says whether there is code to skip, for the sentence.
+
+  NOT IN THE HARNESS IMAGE. Its source roots are samizdat's, so a reload
+  there is the hot-load guard/kernel-write? refuses; the guard would refuse
+  the generated form anyway, and this says so in words that name the
+  supported route instead of a rule."
+  [ctx mode session timeout code?]
+  (let [say (fn [m] (str/trim (prompt/render "repl-reloaded" (assoc m :skipped code?))))]
+    (if (= :harness (route/image-of ctx))
+      {:line (say {:harness true}) :stop? true :refused? true}
+      (let [raw (route/eval-for (dissoc ctx :bridge) (reload/reload-source mode) session timeout)
+            o (reload/outcome raw)
+            names (fn [xs] (str/join ", " xs))
+            ;; The image was found dead and started again on the way: its
+            ;; definitions are gone, which the model must hear, as an eval
+            ;; that restarted would tell it.
+            restarted (when-let [why (:restarted raw)]
+                        (str (str/trim (prompt/render "repl-restarted" {(name why) true})) "\n"))]
+        (update
+         (cond
+          (:unavailable o) {:line (say {:unavailable true})}
+          (:failed o) {:line (say {:failed (str (:failed o)) :message (:error o)
+                                   :loaded (not-empty (names (:loaded o)))})
+                       :stop? true :failed? true}
+          (:error o) {:line (say {:broken (:error o)}) :stop? true :failed? true}
+          :else {:line (say {:done true :loaded (not-empty (names (:loaded o)))
+                             :one (= 1 (count (:loaded o)))})})
+         :line #(str restarted %))))))
 
 (defn- eval-vetted
   "Evaluate source that has already passed the syntax gate. `note` is the
@@ -250,6 +284,23 @@
              ;; whole budget, and the loop weights it accordingly.
              :timeout? (= "timeout" (:error-type r))))))
 
+(defn- eval-reloading
+  "The eval tool with a `reload` argument: reload first, then the code, if
+  any, after the reload's sentence. A restart in the same call wins — a fresh
+  image loads everything from its files and has nothing stale to reload."
+  [{:keys [branch repl-session] :as ctx} mode run-code]
+  (let [code (some-> (base/arg ctx :code) str str/trim not-empty)
+        timeout (or (some-> (base/arg ctx :timeout-ms) str str/trim not-empty parse-long)
+                    repl/default-eval-timeout-ms)
+        {:keys [line stop? failed? refused?]}
+        (reloaded ctx mode (or (:repl-session branch) repl-session) timeout (some? code))
+        line (str line "\n")]
+    (cond
+      refused? (base/refusal branch line)
+      stop? (base/fail branch line)
+      (nil? code) (base/ok branch (str/trimr line))
+      :else (update (run-code) :result #(str line %)))))
+
 (defmethod base/run-tool "eval" [{:keys [branch] :as ctx}]
   ;; The BRANCH's session when it has one, the run's otherwise. Per-branch is
   ;; what keeps two competing branches from seeing each other's defs; the run
@@ -265,6 +316,13 @@
     ;; (karamazov-6p51.5).
     (some #(contains? #{"true" "yes" "1"} (str/lower-case (str (base/arg ctx %)))) [:wait :abort])
     (eval-vetted ctx "" nil)
+
+    ;; Reload the project's namespaces from their files first, through
+    ;; jolt.reload, unless the same call restarts the image.
+    (and (reload/mode (base/arg ctx :reload))
+         (not (contains? #{"true" "yes" "1"} (str/lower-case (str (base/arg ctx :restart))))))
+    (eval-reloading ctx (reload/mode (base/arg ctx :reload))
+                    #(base/run-tool (update ctx :args dissoc :reload "reload")))
 
     (base/missing ctx :code)
     (base/malformed branch (base/missing ctx :code))

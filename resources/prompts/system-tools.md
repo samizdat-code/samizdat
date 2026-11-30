@@ -45,7 +45,7 @@ plan({files, tests?, goal?, rfc?, checklist?})
     problem is, and you may call plan again the moment you learn it is
     somewhere else. You cannot finish with a declared file unwritten, so the
     list is a promise rather than a wish.
-eval({code, timeout_ms?, restart?, wait?, abort?})
+eval({code, timeout_ms?, reload?, restart?, wait?, abort?})
     Evaluate Clojure in the {% if harness-image %}live harness image{% else %}project's own image{% endif %} and see the value and any
     printed output. This is how to work: try a form, inspect what it returns,
     and iterate BEFORE writing it to a file. Definitions persist across your
@@ -65,6 +65,16 @@ eval({code, timeout_ms?, restart?, wait?, abort?})
     in a bad state (a stuck var, a broken namespace you cannot reload), pass
     `restart: true` to start a fresh one before the form runs; a REPL whose
     process died is restarted for you. Either way its definitions are gone.
+{% if not harness-image %}    STALE CODE IS FIXED WITH `reload: true`, not a restart. It reloads every
+    namespace whose file changed since the REPL started or last reloaded,
+    and every namespace that depends on one, in dependency order, then runs
+    your code (code is optional). Reach for it after editing files, and
+    whenever an eval disagrees with a file that reads right. Other defs and
+    defonce values survive. `reload: "loaded"` reloads every loaded
+    namespace, `reload: "all"` everything under the source paths, and any
+    other text is a namespace regex. A namespace that will not load is named
+    with its error and your code is not run.
+{% endif %}
 {% if harness-image %}    LIVE means you share this process. The timeout covers a slow form, not a
     form that ends the process: calling a `-main`, or anything that reaches
     `System/exit`, kills the harness mid-run and takes every other branch with

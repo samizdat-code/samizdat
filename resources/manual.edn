@@ -756,8 +756,12 @@
     :summary "The callable cells registered now: library cells marked :callable, which a branch calls from eval as ns/name through the bridge."}
    {:name samizdat.callable/invoke!
     :summary "Run a callable cell on its arguments with tools reached only through the runner given — its :input checked before, its :output after."}
+   {:name samizdat.edn-diff/edits
+    :summary "What one EDN text changes about another, path by path with old and new values (editscript); nil when either is not one EDN form. `adopt show` lists a manifest or policy offer this way while it is within gates.edn :offer-diff :max-edits, instead of printing both files."}
    {:name samizdat.userspace/propose!
     :summary "Put a branch's checked text on offer to the supervisor (adoption.edn :proposals), written nowhere until `adopt take`; how propose_cell reaches the workflow."}
+   {:name samizdat.repl.reload/reload-source
+    :summary "What the eval tool's `reload` runs in the project image: jolt.reload unloads every namespace whose file changed since the image started (or last reloaded) plus everything depending on it, and loads them back in dependency order, keeping defonce and ^:jolt.reload/keep vars. `reload: \"loaded\"`, `\"all\"` or a namespace regex widens it. Answers {:unavailable true} on a jolt without jolt.reload; refused in the harness image (guard :harness-reloader)."}
    {:name samizdat.repl.route/release!
     :summary "Stop the project image for a root. The next eval starts a fresh one, losing everything defined at the REPL."}
    {:name samizdat.security.sandbox/seatbelt-profile
