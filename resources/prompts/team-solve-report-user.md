@@ -12,3 +12,9 @@
 
 ## The check
 {{check}}
+
+## What the workers ran themselves
+{% if worker.commands %}{% for c in worker.commands %}- {{c}}
+{% endfor %}{% else %}(no shell commands)
+{% endif %}{% if worker.evals > 0 %}- {{worker.evals}} REPL evaluation(s) that returned a value
+{% endif %}

@@ -748,7 +748,11 @@
                       (constantly {:mode :yolo :wait-ms 1 :on-timeout :deny})]
           (let [r (policy/run-shell {:conn c :run-id rid :root root :branch {:id "B1"}
                                      :env {"PATH" (System/getenv "PATH")}
-                                     :timeout-ms 100
+                                     ;; Long enough for the shell to start and
+                                     ;; print under a loaded full-suite run (100
+                                     ;; raced it: the timeout fired before
+                                     ;; `printf`), short of the sleep.
+                                     :timeout-ms 1500
                                      :args {:command "printf before; sleep 5"}})
                 row (captures/capture c (get-in r [:captures :id]))]
             (is (:timeout? r))

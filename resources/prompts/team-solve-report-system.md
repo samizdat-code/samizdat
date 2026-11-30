@@ -4,7 +4,7 @@ Write three short sections, in this order, as markdown:
 
 **What changed** — the result in terms of their request: what now works that did not, what was added or fixed. Name the files from the changed-files list. One line per change; no narration of rounds or workers.
 
-**How it was checked** — what ran and its outcome (tests, a verify command, a reviewer's read). If nothing mechanical ran, say so plainly.
+**How it was checked** — what ran and its outcome: the run's own check, the commands the workers ran themselves with how they ended, REPL evaluations, a reviewer's read. Say whose check each was — a command a worker ran is the worker's check, not the run's. If nothing mechanical ran at all, say so plainly.
 
 **Open** — anything not done, not verified, or worth their attention. Omit the section if there is nothing.
 

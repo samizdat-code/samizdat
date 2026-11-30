@@ -1102,6 +1102,27 @@
 
 ;; --- verify ---------------------------------------------------------------------
 
+(defn- worker-checks
+  "What the run's workers checked for themselves, from the journal: each shell
+  command they ran with how it ended (the last `cap`, oldest first), and how
+  many of their evals returned a value. The summarizer is otherwise told only
+  the run's own gate, and with no verify command that is \"no mechanical check
+  ran\" — which the report then repeated over a worker's passing test runs
+  (karamazov-oxg4)."
+  [{:keys [conn run-id]} cap]
+  {:commands (->> (journal/notes conn run-id :action)
+                  (filter :command)
+                  (map (fn [a] (str "`" (clip (:command a) 200) "` — "
+                                    (cond (:timeout? a) "timed out"
+                                          (some? (:exit a)) (str "exit " (:exit a))
+                                          :else (str (:category a))))))
+                  distinct
+                  (take-last cap)
+                  vec)
+   :evals (count (filter #(and (= "eval" (:tool %))
+                               (contains? #{"neutral" "success"} (str (:category %))))
+                         (journal/notes conn run-id :turn)))})
+
 (defn- final-report
   "The report the person reads at the end: written from the run's record —
   the request, every round's worker result, the files git says changed, the
@@ -1122,7 +1143,8 @@
                                   :results results
                                   :files files
                                   :diff (diff-text ctx (:final-report-diff-chars (policy)))
-                                  :check (if (:ran gate) (str (:summary gate)) "no mechanical check ran")}))]
+                                  :check (if (:ran gate) (str (:summary gate)) "no mechanical check ran")
+                                  :worker (worker-checks ctx (or (:report-worker-checks (policy)) 8))}))]
     (if (str/blank? (str text)) fallback (str/trim text))))
 
 (cell/defcell :team-solve/verify

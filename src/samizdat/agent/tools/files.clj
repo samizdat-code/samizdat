@@ -32,6 +32,7 @@
             [jolt-lsp.sdiff.core :as sdiff]
             [samizdat.agent.gates :as gates]
             [samizdat.prompt :as prompt]
+            [samizdat.repl.reload :as reload]
             [samizdat.repl.route :as route]
             [samizdat.security.exposure :as exposure]
             [samizdat.userspace :as userspace]))
@@ -67,11 +68,35 @@
                (= :project (route/image-of ctx)))
       (when-let [ns-name (some-> (try (slurp (str root "/" path)) (catch Throwable _ nil))
                                  declared-ns)]
-        (let [r (try (route/eval-for ctx (str "(require '" ns-name " :reload)")
-                                     (:repl-session branch) timeout-ms)
-                     (catch Throwable e {:ok false :error (or (ex-message e) (str e))}))]
-          (str/trim (prompt/render "load-on-write"
-                                   {:ns ns-name :loaded (:ok r) :error (:error r)})))))))
+        (let [ev (fn [code]
+                   (try (route/eval-for ctx code (:repl-session branch) timeout-ms)
+                        (catch Throwable e {:ok false :error (or (ex-message e) (str e))})))
+              ;; THE NAMESPACES THAT REQUIRE IT TOO (karamazov-p5b3). A plain
+              ;; `(require 'ns :reload)` reloads the file alone, and a namespace
+              ;; that required it keeps the old code — a def built at load keeps
+              ;; the old value, which is what run 67227e15 re-required by hand.
+              ;; jolt.reload reloads every changed file and its dependents in
+              ;; order; the written file is then required in case it was never
+              ;; loaded, which a reload of what changed does not do.
+              o (reload/outcome (ev (reload/reload-source :changed)))
+              written (symbol ns-name)
+              others (fn [xs] (not-empty (str/join ", " (remove #{written} xs))))
+              say (fn [m] (str/trim (prompt/render "load-on-write" (assoc m :ns ns-name))))]
+          (cond
+            ;; A jolt without jolt.reload: the file alone, as before.
+            (:unavailable o)
+            (let [r (ev (str "(require '" ns-name " :reload)"))]
+              (say {:loaded (:ok r) :error (:error r)}))
+
+            (:failed o)
+            (say {:failed (str (:failed o)) :error (:error o)
+                  :dependent (not= written (:failed o))
+                  :dependents (others (:loaded o))})
+
+            :else
+            (let [r (ev (str "(require '" ns-name ")"))]
+              (say {:loaded (:ok r) :error (or (:error r) (:error o))
+                    :dependents (when (:ok r) (others (:loaded o)))}))))))))
 
 (defn- with-load-check
   "A Clojure file written while the branch has a project REPL is loaded there, and the
