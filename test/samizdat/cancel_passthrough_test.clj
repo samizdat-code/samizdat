@@ -7,7 +7,7 @@
   wrappers that turn every other throw into a value rethrow it first, and
   nothing the call would have done afterwards — the flow observation, the
   result shaping — runs."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [samizdat.agent.infer :as infer]
             [samizdat.agent.loop :as aloop]
             [samizdat.agent.state :as state]
@@ -40,11 +40,21 @@
       (let [r ((infer/complete-fn {:llm-adapter ::a :llm-config {}} {:journal? false}) tape)]
         (is (false? (:ok r)))))))
 
-(defmethod base/run-tool "cancel_probe" [_]
-  (throw (InterruptedException. "cancelled")))
+(defn- with-probes
+  "Run `f` with two throwaway tools registered — one interrupted, one that
+  breaks — and removed again after, so the registry the tool-surface tests
+  read (every tool documented, every tool on the security graph) never sees
+  them."
+  [f]
+  (.addMethod ^clojure.lang.MultiFn base/run-tool "cancel_probe"
+              (fn [_] (throw (InterruptedException. "cancelled"))))
+  (.addMethod ^clojure.lang.MultiFn base/run-tool "fail_probe"
+              (fn [_] (throw (ex-info "broke" {}))))
+  (try (f)
+       (finally (remove-method base/run-tool "cancel_probe")
+                (remove-method base/run-tool "fail_probe"))))
 
-(defmethod base/run-tool "fail_probe" [_]
-  (throw (ex-info "broke" {})))
+(use-fixtures :each with-probes)
 
 (deftest a-tool-call-interrupted-is-not-a-mechanics-result
   (let [observed (atom 0)]
