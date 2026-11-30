@@ -1358,7 +1358,17 @@
    "CREATE INDEX IF NOT EXISTS idx_code_chunks_file ON code_chunks(root, path)"
    "CREATE VIRTUAL TABLE IF NOT EXISTS code_chunks_fts USING fts5(path, body)"])
 
+(def v65
+  "A CALL A REPLY BATCHED gets its own turn row (review 2026-11-30 finding
+  2). A reply may send several calls and the loop runs the earlier ones
+  before the last; only the last had a row, so an earlier failure never
+  reached the counters resume rebuilds, and an earlier artifact or claim was
+  lost. `batched` marks the extra rows. Their `result` is empty — the text is
+  already in the combined result the model read on the last call's row, so
+  replaying the conversation is unchanged — and `full_result` keeps theirs."
+  ["ALTER TABLE turns ADD COLUMN batched INTEGER NOT NULL DEFAULT 0"])
+
 (def migrations
   "Ordered. Index 0 is migration 1; PRAGMA user_version holds the count applied."
   [v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 v20 v21 v22 v23 v24
-   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64])
+   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65])

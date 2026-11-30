@@ -1234,6 +1234,59 @@
            (not (some #{line} (:abandoned branch))))
       (assoc :abandoned (state/abandoned-log branch line)))))
 
+(defn- account-call
+  "What one executed call does to the branch's bookkeeping: its outcome on the
+  counters, its turn entry, its storm signature, its artifact banked and the
+  transitions that artifact triggers. Every call a reply ran goes through
+  this — the batched ones first, in the order they ran, then the last — so an
+  earlier call's failure moves the streaks and its confirmed artifact is
+  banked; only the last used to be (review 2026-11-30 finding 2). A batched
+  call's entry is marked :batched?: it is a call, not a model turn, so it
+  does not age the branch (state/own-turn-count)."
+  [ctx branch turn {:keys [tool args result refused? batched?]} storm-policy]
+  (let [branch (-> branch
+                   (state/record-outcome
+                    (assoc result :tool tool
+                           :claim (:claim args)
+                           ;; A timeout is the most expensive failure there
+                           ;; is; the streak gates read the counter it
+                           ;; weights (gates.edn :timeout-failure-weight).
+                           :weight (when (:timeout? result)
+                                     (gates/threshold :timeout-failure-weight))))
+                   (state/add-turn (cond-> {:turn turn :tool tool
+                                            :category (:category result)
+                                            ;; An eval that ran a program through the bridge
+                                            ;; checked something, whatever else it wrote.
+                                            :ran? (:ran? result)
+                                            :single-call? (when (= "eval" tool) (single-call-eval? args))
+                                            :args (when (= "tool_search" tool) args)
+                                            ;; The file a call names, so compaction can tell when a
+                                            ;; later write replaced an earlier one's whole body.
+                                            :path (let [p (:path args)] (when (string? p) p))
+                                            ;; Kept for failures AND malformed calls,
+                                            ;; only so repeating-failure? can see a
+                                            ;; loop. The turns table holds the
+                                            ;; authoritative result.
+                                            :error (when (#{:failure :mechanics}
+                                                          (:category result))
+                                                     (str (:result result)))}
+                                     batched? (assoc :batched? true)))
+                   (note-storm {:tool tool
+                                :sig (storm/signature tool args)
+                                :paths (storm/touched-paths args)
+                                :result result
+                                :refused? (boolean refused?)
+                                :verify? (storm/verify-call?
+                                          tool args
+                                          (get-in ctx [:config :run :verify-cmd]))}
+                               storm-policy))
+        branch (if-let [a (:artifact result)]
+                 (state/add-artifact branch (assoc a :turn turn))
+                 branch)]
+    ;; A green ship-verify is the green point the safe-state rung rewinds
+    ;; to, and a confirmed artifact ends a reframe; phases.edn :transitions.
+    (apply-transitions result (:artifact result) branch)))
+
 (defn tool-step
   "Dispatch the parsed call: phase policy first, then the tool, then the
   branch bookkeeping the outcome demands. Returns {:branch :result :tool}."
@@ -1279,45 +1332,21 @@
                  batched (-> (update :result #(str (:text batched) %))
                              (assoc :still-dropped (:still-dropped batched))))
         storm-policy (gates/storm-policy)
-        branch (-> (:branch result)
-                    ;; The tool and the claim ride along so the branch can
-                    ;; remember what it was grinding when it failed — which is
-                    ;; what the stuck gate withholds (vf-9wx).
-                    (state/record-outcome
-                     (assoc result :tool tool
-                            :claim (get-in parsed [:args :claim])
-                            ;; A timeout is the most expensive failure there
-                            ;; is; the streak gates read the counter it
-                            ;; weights (gates.edn :timeout-failure-weight).
-                            :weight (when (:timeout? result)
-                                      (gates/threshold :timeout-failure-weight))))
-                   (state/add-turn {:turn turn :tool tool
-                                    :category (:category result)
-                                    ;; An eval that ran a program through the bridge
-                                    ;; checked something, whatever else it wrote.
-                                    :ran? (:ran? result)
-                                    :single-call? (when (= "eval" tool) (single-call-eval? (:args parsed)))
-                                    :args (when (= "tool_search" tool) (:args parsed))
-                                    ;; The file a call names, so compaction can tell when a
-                                    ;; later write replaced an earlier one's whole body.
-                                    :path (let [p (:path (:args parsed))] (when (string? p) p))
-                                    ;; Kept for failures AND malformed calls,
-                                    ;; only so repeating-failure? can see a
-                                    ;; loop. The turns table holds the
-                                    ;; authoritative result.
-                                    :error (when (#{:failure :mechanics}
-                                                  (:category result))
-                                             (str (:result result)))})
-                   (note-storm {:tool tool
-                                :sig sig
-                                :paths (storm/touched-paths (:args parsed))
-                                :result result
-                                :refused? (some? refusal)
-                                :verify? (storm/verify-call?
-                                          tool (:args parsed)
-                                          (get-in ctx [:config :run :verify-cmd]))}
+        ;; EVERY CALL IT RAN, accounted for the same way: the batched ones in
+        ;; the order they ran, then this one (account-call). The model reads
+        ;; one combined result; the bookkeeping sees each call.
+        branch (as-> (:branch result) b
+                 (reduce (fn [b o]
+                           (account-call ctx b turn {:tool (:tool o) :args (:args o)
+                                                     :result o :batched? true}
+                                         storm-policy))
+                         b (:outcomes batched))
+                 (account-call ctx b turn {:tool tool :args (:args parsed) :result result
+                                           :refused? (some? refusal)}
                                storm-policy)
-                   (note-tree-writes ctx tool (some? refusal)))
+                 (note-tree-writes b ctx tool (some? refusal)))
+        ;; And journal-step! gives each of them a turn row of its own.
+        result (cond-> result (seq (:outcomes batched)) (assoc :batched-calls (:outcomes batched)))
         ;; A script or shell command that changed Clojure files gets them loaded, as a
         ;; file tool's write does.
         result (if-let [r (when (contains? (gates/tool-vocab :tree-writers) tool)
@@ -1353,23 +1382,8 @@
                                (prompt/render "retry-diagnosis"
                                               {:previous (:error prev-fail)})))
                  result)
-         branch (if-let [a (:artifact result)]
-                   (state/add-artifact branch (assoc a :turn turn))
-                   branch)
-         ;; A green ship-verify is the green point the safe-state rung
-         ;; rewinds to, and green work also ends a reframe: the withheld
-         ;; approach could not have produced it (vf-9wx). The signal→effect
-         ;; table itself is phases.edn :transitions data (drg-4026 #3).
-         ;;
-;; The table now carries BOTH triggers, and they are different questions.
-         ;; :mark-green keys on the verify signal, because the green point the
-         ;; safe-state rung rewinds to is a fact about the WORKING TREE — that
-         ;; the suite was observed passing — and not about any claim.
-         ;; :clear-reframe keys on a CONFIRMED ARTIFACT, because that is what
-         ;; clear-reframe has always meant: the branch banked something the
-         ;; withheld approach could not have produced. Any tool that confirms
-         ;; a claim ends a reframe now, not only a green ship-verify.
-         branch (apply-transitions result (:artifact result) branch)]
+         ;; The artifact and its transitions were applied in account-call.
+         ]
     ;; A green verify marks the green point the safe-state rung falls back
     ;; to. The snapshot is the turn cursor: the journal is the store
     ;; checkpoint — append-only, and what resume replays from — so the
@@ -1393,6 +1407,28 @@
                                       [run-id (:id branch)])})
     (catch Throwable _ nil)))
 
+(defn- journal-outcome!
+  "What one call produced, on record: its artifact (and its entry into the
+  shared pool when it qualifies), its failure, its thesis. For every call a
+  turn ran, batched or last."
+  [{:keys [conn run-id] :as ctx} branch turn tool result]
+  (when-let [a (:artifact result)]
+    (journal/record-artifact! conn run-id
+                              (assoc a :branch-id (:id branch) :turn turn))
+    ;; Only confirmed, on-topic artifacts enter the shared pool — see
+    ;; shareable?. The flag is the diversity trade-off's off switch.
+    (when (shareable? branch a (get-in ctx [:config :run :share-artifacts?]))
+      (artifacts/record! conn run-id
+                         {:branch-id (:id branch) :turn turn
+                          :kind (:kind a) :tier (:tier a)
+                          :claim (:claim a) :code (:code a)})))
+  (when-let [f (:failure result)]
+    (failures/record! conn run-id
+                      (assoc f :branch-id (:id branch) :turn turn
+                             :tool-name tool)))
+  (when-let [t (:thesis result)]
+    (runs/set-thesis! conn run-id (:id branch) t)))
+
 (defn journal-step!
   "The durable record of the turn: the turn row, any artifact (and its entry
   into the shared pool when it qualifies), any failure, any thesis. Side
@@ -1407,6 +1443,20 @@
                                  {:parse-error (= "__parse_error__" (:name parsed))
                                   :auto-repaired (:auto-repaired? parsed)})
                  (some-> response :usage :total-tokens))
+  ;; THE CALLS IT BATCHED, each a row of its own and ahead of this one, in
+  ;; the order they ran (migration v65). Their text is already in this row's
+  ;; combined result, so theirs is empty — the replayed conversation is the
+  ;; one the model saw — and full_result keeps it.
+  (doseq [o (:batched-calls result)]
+    (journal/record-turn! conn run-id
+                          {:branch-id (:id branch) :turn turn
+                           :task-id (or task-id (:id (:task branch)))
+                           :tool-name (:tool o) :args (:args o)
+                           :result "" :full-result (str (:result o))
+                           :category (name (or (:category o) :neutral))
+                           :policy-refusal? (:policy-refusal? o)
+                           :batched? true})
+    (journal-outcome! ctx branch turn (:tool o) o))
   (journal/record-turn! conn run-id
                         {:branch-id (:id branch) :turn turn
                          ;; The task the turn served: the caller's, else the
@@ -1440,22 +1490,7 @@
   (when (and conn run-id (:id branch))
     (executions/deliver-all! conn run-id (:id branch)
                              (assoc (gates/threshold :async) :defer? false)))
-  (when-let [a (:artifact result)]
-    (journal/record-artifact! conn run-id
-                              (assoc a :branch-id (:id branch) :turn turn))
-    ;; Only confirmed, on-topic artifacts enter the shared pool — see
-    ;; shareable?. The flag is the diversity trade-off's off switch.
-    (when (shareable? branch a (get-in ctx [:config :run :share-artifacts?]))
-      (artifacts/record! conn run-id
-                         {:branch-id (:id branch) :turn turn
-                          :kind (:kind a) :tier (:tier a)
-                          :claim (:claim a) :code (:code a)})))
-  (when-let [f (:failure result)]
-    (failures/record! conn run-id
-                      (assoc f :branch-id (:id branch) :turn turn
-                             :tool-name tool)))
-  (when-let [t (:thesis result)]
-    (runs/set-thesis! conn run-id (:id branch) t))
+  (journal-outcome! ctx branch turn tool result)
   nil)
 
 (defn- drain-directives!

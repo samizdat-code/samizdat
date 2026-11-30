@@ -463,8 +463,8 @@
 
 (defn run-batched
   "Run a reply's earlier calls in the order sent, up to :max-extra, each on the branch the
-  one before left, as the lean harnesses do. Returns {:text :ran-names :still-dropped
-  :branch}; a refused call counts as not run."
+  one before left, as the lean harnesses do. Returns {:text :ran-names :outcomes
+  :still-dropped :branch}; a refused call counts as not run."
   [ctx {:keys [dropped dropped-calls]}]
   (let [{:keys [max-extra result-chars]} (gates/threshold :call-batch)
         step (fn [{:keys [ran still branch] :as acc} call]
@@ -475,11 +475,19 @@
                      (assoc acc
                             :branch (or (:branch r) branch)
                             :ran (conj ran {:name (:name call)
-                                            :result (subs out 0 (min result-chars (count out)))})))
+                                            :result (subs out 0 (min result-chars (count out)))
+                                            ;; The whole envelope, for the loop to
+                                            ;; account for like any other call.
+                                            :outcome (assoc (dissoc r :branch)
+                                                            :tool (:name call)
+                                                            :args (:args call))})))
                    (assoc acc :still (conj still (:name call))))))
         {:keys [ran still branch]} (reduce step {:ran [] :still [] :branch (:branch ctx)} dropped-calls)]
-    {:text (if (seq ran) (prompt/render "calls-batched" {:calls ran}) "")
+    {:text (if (seq ran) (prompt/render "calls-batched" {:calls (mapv #(dissoc % :outcome) ran)}) "")
      :ran-names (mapv :name ran)
+     ;; Each executed call's own result — category, progress, artifact,
+     ;; failure, thesis — in the order it ran (review 2026-11-30 finding 2).
+     :outcomes (mapv :outcome ran)
      :branch branch
      :still-dropped (if dropped-calls still (vec dropped))}))
 

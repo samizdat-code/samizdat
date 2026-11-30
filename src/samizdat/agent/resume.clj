@@ -294,13 +294,17 @@
 
                              :else
                              (-> b
-                                 (state/add-turn {:turn (:turn t)
+                                 (state/add-turn (cond-> {:turn (:turn t)
                                                   :tool tool
                                                   :category cat
                                                   :args (when (= "tool_search" tool)
                                                           (parse-json (:args t)))
                                                   :path (let [p (:path (parse-json (:args t)))]
-                                                          (when (string? p) p))})
+                                                          (when (string? p) p))}
+                                                   ;; A call its reply batched
+                                                   ;; (migration v65): a call,
+                                                   ;; not a model turn.
+                                                   (pos? (or (:batched t) 0)) (assoc :batched? true)))
                                  (state/record-outcome {:category cat
                                                         :progress? (= :success cat)
                                                         :policy-refusal? (pos? (or (:policy_refusal t) 0))})))))

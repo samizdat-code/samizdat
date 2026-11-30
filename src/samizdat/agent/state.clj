@@ -229,7 +229,8 @@
   mean by a turn: a fork born at round 18 is 0 turns OLD while being 18
   turns IN."
   [branch]
-  (count (:turns branch)))
+  ;; A call a reply batched is a call, not a turn the branch took.
+  (count (remove :batched? (:turns branch))))
 
 (defn confirmed-artifacts [branch]
   (filter #(= :confirmed (:claim-status %)) (:artifacts branch)))
@@ -927,7 +928,7 @@
        ;; declared, and a branch that wrote without one is still a branch that
        ;; is working rather than orienting.
        (not-any? #(or (contains? (set tools) (:tool %)) (:wrote %)) (:turns branch))
-       (>= (count (:turns branch)) n)))
+       (>= (own-turn-count branch) n)))
 
 (defn plan-stale?
   "Whether this branch has DECLARED files it has not written and has not
