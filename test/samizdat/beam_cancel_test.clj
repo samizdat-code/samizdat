@@ -301,3 +301,53 @@
                             (beam/advance-all (ctx 5000) bs 1)))
       (Thread/sleep 2000)
       (is (empty? @finished) "the turns it had started were cancelled, not left running"))))
+
+(deftest a-round-that-throws-waits-for-the-turns-it-cancelled
+  ;; The review probe: advance-all cancelled its turns and rethrew at once, so
+  ;; the driver went on to dispose the branch's eval session and the project
+  ;; image while a turn blocked in a host call had not yet seen the cancel.
+  ;; Now the turns it started have terminated by the time the throw arrives.
+  (let [log (atom [])
+        b (state/new-branch {:id "B1" :problem "p"})]
+    (with-redefs [beam/advance-branch (fn [_ b _]
+                                        (Thread/sleep 300) ; a host call the cancel cannot reach
+                                        (swap! log conj :terminated)
+                                        b)
+                  cancel/await-or-cancel (fn [& _] (Thread/sleep 50)
+                                           (throw (ex-info "the barrier broke" {})))]
+      (is (thrown? Exception (beam/advance-all (assoc (ctx 5000) :teardown-grace-ms 5000) [b] 1)))
+      (is (= [:terminated] @log) "terminated before advance-all returned"))))
+
+(deftest a-turn-past-the-grace-is-left-registered-not-forgotten
+  (let [b (state/new-branch {:id "B1" :problem "p"})
+        c (assoc (ctx 5000) :teardown-grace-ms 50)]
+    (with-redefs [beam/advance-branch (fn [_ b _] (Thread/sleep 600) b)
+                  cancel/await-or-cancel (fn [& _] (throw (ex-info "the barrier broke" {})))]
+      (let [t0 (now)]
+        (is (thrown? Exception (beam/advance-all c [b] 1)))
+        (is (< (- (now) t0) 500) "bounded by the grace, not the turn")
+        (let [p (get @(:cancelling c) "B1")]
+          (is (some? p) "the teardown can still see it")
+          (is (not (realized? p))))))))
+
+(deftest teardown-waits-for-cancelled-turns-and-defers-past-the-grace
+  (testing "a turn that ends inside the grace is waited for, then released"
+    (let [log (atom []) p (promise)
+          cancelling (atom {"B1" p})]
+      (future (Thread/sleep 100) (swap! log conj :terminated) (deliver p :done))
+      (beam/release-when-settled! cancelling {:grace-ms 2000 :defer-max-ms 5000}
+                                  #(swap! log conj :released))
+      (is (= [:terminated :released] @log))))
+  (testing "one past the grace defers the release until it ends"
+    (let [log (atom []) p (promise)
+          cancelling (atom {"B1" p})]
+      (beam/release-when-settled! cancelling {:grace-ms 50 :defer-max-ms 5000}
+                                  #(swap! log conj :released))
+      (is (= [] @log) "nothing freed underneath a running turn")
+      (swap! log conj :terminated) (deliver p :done)
+      (Thread/sleep 300)
+      (is (= [:terminated :released] @log))))
+  (testing "nothing registered releases at once"
+    (let [log (atom [])]
+      (beam/release-when-settled! (atom {}) {:grace-ms 50 :defer-max-ms 50} #(swap! log conj :released))
+      (is (= [:released] @log)))))

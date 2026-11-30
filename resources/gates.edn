@@ -1349,6 +1349,18 @@
  ;; resources/prompts/storm*.md. Everything tunable is HERE, because dirge
  ;; hardcodes its 6/3 window and cannot tune it at runtime — we can.
 
+ :turn-teardown
+ {:value {:grace-ms 5000 :defer-max-ms 600000}
+  :kind :budget :capability-tunable? true
+  :provenance ["review 2026-11-30 finding 3"]
+  :doc "How long a run's teardown waits for turns it cancelled before it
+        frees what they share — the branches' eval sessions and the project
+        image. Cancelling only asks: a turn in a host call sees it when the
+        call returns. A failed round waits up to :grace-ms for the turns it
+        started; teardown waits the same for every turn still cancelling,
+        and past it defers the release to when the last one ends, at most
+        :defer-max-ms, rather than freeing a session under a running turn."}
+
  :no-call-ladder
  {:value {:withhold-at 3 :end-at 8}
   :kind :threshold :capability-tunable? true

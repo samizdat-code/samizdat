@@ -828,8 +828,47 @@
         ;; before the throw travels on. Only a cancel signal used to, so any
         ;; other failure left spawned turns running past the driver that
         ;; owned them (karamazov-odyx).
-        (doseq [[_ t] @started :when (map? t)] ((:cancel t)))
+        (let [in-flight (filter (fn [[_ t]] (map? t)) @started)]
+          (doseq [[_ t] in-flight] ((:cancel t)))
+          ;; AND WAITED FOR, up to a grace. Cancelling only ASKS: a turn in a
+          ;; host call sees it when the call returns, and the driver this throw
+          ;; reaches goes straight on to dispose the branch's eval session and
+          ;; the project image — underneath a turn that was still running. One
+          ;; still running past the grace is left in :cancelling, which the
+          ;; teardown waits on before it frees anything (release-when-settled!).
+          (let [grace (or (:teardown-grace-ms ctx) (:grace-ms (gates/threshold :turn-teardown)))
+                end (+ (System/currentTimeMillis) grace)]
+            (doseq [[b t] in-flight]
+              (when-not (cancel/await-settled t (- end (System/currentTimeMillis)))
+                (when cancelling (swap! cancelling assoc (:id b) (:done t)))))))
         (throw e)))))
+
+(defn release-when-settled!
+  "Run `release` once every turn in the `cancelling` registry has terminated:
+  at once when they all end inside `:grace-ms`, otherwise on a thread of its
+  own when the last one does, bounded by `:defer-max-ms` (gates.edn
+  :turn-teardown). Freeing a branch's eval session or the project image
+  under a turn that is still running is the race this exists to close; a
+  turn that never ends at all is logged and released after the bound rather
+  than holding a process for the life of the harness."
+  [cancelling {:keys [grace-ms defer-max-ms]} release]
+  (let [pending (fn [] (remove realized? (vals (some-> cancelling deref))))
+        wait-all (fn [ms]
+                   (let [end (+ (System/currentTimeMillis) ms)]
+                     (doseq [p (pending)]
+                       (deref p (max 0 (- end (System/currentTimeMillis))) nil))
+                     (empty? (pending))))]
+    (if (wait-all (or grace-ms 0))
+      (release)
+      (do (log/warn (count (pending)) "cancelled turn(s) still running at teardown;"
+                    "their sessions are released when they end")
+          (future
+            (when-not (wait-all (or defer-max-ms 0))
+              (log/warn "cancelled turn(s) still running after" defer-max-ms
+                        "ms; releasing their sessions anyway"))
+            (try (release)
+                 (catch Throwable e (log/warn "deferred release failed:" (ex-message e))))))))
+  nil)
 
 (defn dispose-branch-engines!
   "Release one branch's external sessions.
@@ -1178,21 +1217,29 @@
         ;; are gone with the engines (karamazov-w7w); what a branch holds now
         ;; — its eval session — is disposed per branch, no matter how the
         ;; run ended.
-        (doseq [b @live-branches] (dispose-branch-engines! b))
-        ;; The run's eval namespace does not outlive the run
-        ;; (provenance CR1-6). Best effort, and only for a session this
-        ;; ctx actually carries: a resume that entered here without one has
-        ;; nothing to close.
-        (when repl-session
-          (try (repl/close-session repl-session)
-               (catch Throwable e
-                 (log/warn "closing the run's eval session failed:" (ex-message e)))))
-        ;; And the project image, which is a PROCESS rather than a namespace:
-        ;; closing the session leaves it running, holding a port and a sandbox
-        ;; for the life of the harness.
-        (try (route/release! (:root ctx))
-             (catch Throwable e
-               (log/warn "stopping the project image failed:" (ex-message e))))))))
+        ;;
+        ;; NOT UNDER A TURN STILL RUNNING. A turn cancelled at its deadline or
+        ;; by a failed round may not have seen the cancel yet; it shares these,
+        ;; so they are released once every such turn has ended
+        ;; (release-when-settled!, gates.edn :turn-teardown).
+        (release-when-settled!
+         (:cancelling ctx) (gates/threshold :turn-teardown)
+         (fn []
+           (doseq [b @live-branches] (dispose-branch-engines! b))
+           ;; The run's eval namespace does not outlive the run
+           ;; (provenance CR1-6). Best effort, and only for a session this
+           ;; ctx actually carries: a resume that entered here without one has
+           ;; nothing to close.
+           (when repl-session
+             (try (repl/close-session repl-session)
+                  (catch Throwable e
+                    (log/warn "closing the run's eval session failed:" (ex-message e)))))
+           ;; And the project image, which is a PROCESS rather than a namespace:
+           ;; closing the session leaves it running, holding a port and a sandbox
+           ;; for the life of the harness.
+           (try (route/release! (:root ctx))
+                (catch Throwable e
+                  (log/warn "stopping the project image failed:" (ex-message e))))))))))
 
 (defn run!
   "Run a beam to completion.
