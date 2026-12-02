@@ -102,6 +102,11 @@ jobs:
       # symbols while it builds, and on Linux it has no C++ runtime of its own
       # for the shim's to resolve against, so it is preloaded
       - name: Build binary
+        # The build holds the whole compile in memory while it writes the
+        # binary, which passes jolt's default ceiling of a quarter of the
+        # runner's memory on the macOS runner. Let it use the rest.
+        env:
+          JOLT_MAX_HEAP: off
         run: |
           if [ "$RUNNER_OS" = Linux ]; then export LD_PRELOAD="$(g++ -print-file-name=libstdc++.so)"; fi
           jolt -A:tui build -m samizdat.main -o samizdat
