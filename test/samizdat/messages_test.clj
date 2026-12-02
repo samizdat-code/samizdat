@@ -74,6 +74,21 @@
     (is (= ["two"] (mapv :body (messages/thread @conn run 1)))))
   (is (empty? (messages/thread @conn "no-such-run"))))
 
+(deftest messages-in-one-millisecond-keep-their-order-on-both-engines
+  ;; Under DoltLite a TEXT-keyed table's rowid is a hash of the key, so
+  ;; `rowid` stopped meaning insertion order and broke created_at ties at
+  ;; random. The tie now goes to `seq`.
+  (doseq [engine [:sqlite :doltlite]]
+    (testing (name engine)
+      (let [c (db/open! ":memory:" {:engine engine})]
+        (try
+          (with-redefs [db/now (constantly "2026-12-02T00:00:00.000Z")]
+            (doseq [b ["one" "two" "three" "four" "five"]]
+              (messages/send! c {:run-id run :from "b1" :to "b2" :body b})))
+          (is (= ["five" "four" "three" "two" "one"] (mapv :body (messages/thread c run))))
+          (is (= ["five" "four" "three" "two" "one"] (mapv :body (messages/inbox c run "b2"))))
+          (finally (db/close c)))))))
+
 (deftest send-rethrows-non-collision-failures-instead-of-retrying
   ;; provenance R2-15: the id-retry loop caught every Exception, so a disk or
   ;; lock failure was retried five times and then reported as an id

@@ -137,7 +137,7 @@
   [conn point family]
   (let [n (or (:max-rows (bars point)) Integer/MAX_VALUE)]
     (->> (db/fetch conn ["SELECT * FROM learned_decisions WHERE point = ? AND family = ?
-                          ORDER BY created_at DESC, rowid DESC LIMIT ?"
+                          ORDER BY created_at DESC, seq DESC LIMIT ?"
                          (name point) (str family) n])
          reverse
          (mapv row->map))))
@@ -298,8 +298,9 @@
   (db/with-writer
     (db/execute! conn ["INSERT OR REPLACE INTO learned_decisions
                         (id, run_id, branch_id, point, family, key, head, features,
-                         learner_label, learner_p, llm_label, decided_by, audited, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                         learner_label, learner_p, llm_label, decided_by, audited, created_at, seq)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                                (SELECT COALESCE(MAX(seq), 0) + 1 FROM learned_decisions))"
                        (str (:id occ)) (some-> run-id str) (some-> branch-id str)
                        (name point) (str (:family occ)) (pr-str (:key occ))
                        (some-> (:head occ) str) (pr-str (:features occ))

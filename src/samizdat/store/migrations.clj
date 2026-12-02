@@ -1375,7 +1375,29 @@
   ["ALTER TABLE turns ADD COLUMN batched INTEGER NOT NULL DEFAULT 0"
    "ALTER TABLE turns ADD COLUMN timed_out INTEGER"])
 
+(def v66
+  "INSERTION ORDER as a column. Three tables break created_at ties by rowid
+  — messages (a thread, an inbox), learned_decisions (the newest rows) and
+  tasks (a replay hands out the ids in the order the run made them) — and
+  all three have a TEXT primary key. Under SQLite their rowid counts up;
+  under DoltLite a TEXT-keyed table is clustered on its key and its rowid is
+  a hash of it, so the tie went to whichever random id sorted first.
+
+  `seq` is assigned at insert as one more than the table's largest, inside
+  the statement, and every write already runs under the store's one lock.
+  The backfill copies rowid, which is insertion order in every SQLite file
+  written before this, the only kind that has rows to backfill."
+  ["ALTER TABLE messages ADD COLUMN seq INTEGER"
+   "UPDATE messages SET seq = rowid"
+   "CREATE INDEX IF NOT EXISTS idx_messages_seq ON messages(seq)"
+   "ALTER TABLE learned_decisions ADD COLUMN seq INTEGER"
+   "UPDATE learned_decisions SET seq = rowid"
+   "CREATE INDEX IF NOT EXISTS idx_learned_decisions_seq ON learned_decisions(seq)"
+   "ALTER TABLE tasks ADD COLUMN seq INTEGER"
+   "UPDATE tasks SET seq = rowid"
+   "CREATE INDEX IF NOT EXISTS idx_tasks_seq ON tasks(seq)"])
+
 (def migrations
   "Ordered. Index 0 is migration 1; PRAGMA user_version holds the count applied."
   [v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 v20 v21 v22 v23 v24
-   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65])
+   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65 v66])

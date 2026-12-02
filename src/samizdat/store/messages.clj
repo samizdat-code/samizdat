@@ -52,8 +52,9 @@
                 (db/with-writer
                   (db/execute! conn
                                ["INSERT INTO messages
-                                 (id, run_id, from_branch, to_branch, body, created_at, flow)
-                                 VALUES (?, ?, ?, ?, ?, ?, ?)"
+                                 (id, run_id, from_branch, to_branch, body, created_at, flow, seq)
+                                 VALUES (?, ?, ?, ?, ?, ?, ?,
+                                         (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages))"
                                 ;; `flow`: what the sender had read (v38).
                                 id (str run-id) (str from) to (str body) now flow]))
                 1
@@ -86,7 +87,7 @@
                 AND read_at IS NULL
                 AND from_branch != ?
                 AND (to_branch = ? OR to_branch IS NULL)
-              ORDER BY created_at DESC, rowid DESC"
+              ORDER BY created_at DESC, seq DESC"
              (str run-id) (str branch) (str branch)]))
 
 (defn mark-read!
@@ -110,7 +111,7 @@
   ([conn run-id n]
    (db/fetch conn
              ["SELECT * FROM messages WHERE run_id = ?
-               ORDER BY created_at DESC, rowid DESC LIMIT ?"
+               ORDER BY created_at DESC, seq DESC LIMIT ?"
               (str run-id) (long n)])))
 
 (def ^:private inbox-preamble
