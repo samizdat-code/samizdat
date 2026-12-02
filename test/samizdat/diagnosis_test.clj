@@ -186,6 +186,13 @@
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN call_attempts"])
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN batched"])
       (db/execute! conn ["ALTER TABLE turns DROP COLUMN timed_out"])
+      ;; v66
+      (db/execute! conn ["DROP INDEX IF EXISTS idx_messages_seq"])
+      (db/execute! conn ["ALTER TABLE messages DROP COLUMN seq"])
+      (db/execute! conn ["DROP INDEX IF EXISTS idx_learned_decisions_seq"])
+      (db/execute! conn ["ALTER TABLE learned_decisions DROP COLUMN seq"])
+      (db/execute! conn ["DROP INDEX IF EXISTS idx_tasks_seq"])
+      (db/execute! conn ["ALTER TABLE tasks DROP COLUMN seq"])
       (db/execute! conn ["ALTER TABLE tasks DROP COLUMN check_cmd"])
       (db/execute! conn ["DROP TABLE IF EXISTS sim_attempts"])
       (db/execute! conn ["DROP TABLE IF EXISTS sim_problems"])

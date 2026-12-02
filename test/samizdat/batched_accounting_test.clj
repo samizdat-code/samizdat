@@ -197,6 +197,13 @@
         ;; written the way a v64 binary wrote it.
         (db/execute! c ["ALTER TABLE turns DROP COLUMN batched"])
         (db/execute! c ["ALTER TABLE turns DROP COLUMN timed_out"])
+        ;; v66
+        (db/execute! c ["DROP INDEX IF EXISTS idx_messages_seq"])
+        (db/execute! c ["ALTER TABLE messages DROP COLUMN seq"])
+        (db/execute! c ["DROP INDEX IF EXISTS idx_learned_decisions_seq"])
+        (db/execute! c ["ALTER TABLE learned_decisions DROP COLUMN seq"])
+        (db/execute! c ["DROP INDEX IF EXISTS idx_tasks_seq"])
+        (db/execute! c ["ALTER TABLE tasks DROP COLUMN seq"])
         (db/execute! c ["PRAGMA user_version = 64"])
         (db/execute! c ["INSERT INTO turns (run_id, branch_id, turn, tool_name, args, result, category, created_at)
                          VALUES (?, 'B1', 3, 'shell', '{\"command\":\"make\"}', '[timed out after 10s] make', 'failure', ?)"
