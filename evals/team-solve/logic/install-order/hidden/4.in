@@ -1,0 +1,14 @@
+6
+dep a b
+dep d d
+dep a d
+opt b f
+dep d f
+dep a f
+6
+d b f
+b
+d f a
+d b
+a
+b f

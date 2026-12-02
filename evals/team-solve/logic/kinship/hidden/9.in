@@ -1,0 +1,31 @@
+21
+male p0
+male p1
+female p2
+male p3
+male p4
+male p5
+male p6
+male p7
+female p8
+parent p1 p2
+parent p0 p2
+parent p0 p3
+parent p3 p4
+parent p2 p4
+parent p3 p5
+parent p2 p5
+parent p4 p6
+parent p5 p6
+parent p4 p7
+parent p5 p7
+parent p7 p8
+8
+in-law p6
+sibling p3
+in-law p4
+in-law p2
+uncle p4
+full-sibling p8
+uncle p7
+sibling p2

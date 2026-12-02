@@ -1,0 +1,6 @@
+YES X=X Z=g(X)
+FAIL
+YES X=b
+FAIL
+YES W=W
+FAIL

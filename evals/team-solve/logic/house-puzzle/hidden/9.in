@@ -1,0 +1,6 @@
+3 2
+color red green blue
+pet cat dog fish
+2
+at color=green 3
+next color=green color=red

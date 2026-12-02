@@ -1,0 +1,1802 @@
+900
+allow user:u18 write /b/b/c/*
+deny role:r23 * /c/a/a
+allow user:u16 write /b/*
+member u77 r38
+allow role:r50 * /b/b/b/*
+allow user:u1 read /b
+allow user:u59 * /c
+deny role:r29 * /b/*
+deny user:u29 read /c/a
+allow user:u77 * /a/a/a/*
+member u20 r2
+member u85 r49
+member u61 r50
+allow role:r29 * /c
+inherit r38 r50
+inherit r59 r55
+member u3 r30
+allow role:r32 read /c/a/b
+member u62 r56
+member u18 r35
+allow role:r46 * /a
+allow role:r25 read /a/c
+member u87 r9
+inherit r6 r41
+deny role:r48 read /c/a/*
+member u23 r0
+allow user:u54 write /c
+allow user:u77 read /a
+allow role:r44 read /c/*
+allow role:r1 * /c/c
+member u1 r15
+allow role:r45 read /c/b/b
+deny user:u75 * /b/b
+allow role:r55 * /c/b/*
+deny user:u78 write /c
+member u24 r22
+allow role:r17 read /a/b/a
+deny role:r42 read /b/c/a/*
+inherit r56 r34
+member u43 r2
+allow role:r32 read /a/b
+allow role:r44 * /c
+allow user:u33 read /c
+allow user:u52 * /c/b/*
+allow user:u15 read /c/c
+inherit r50 r19
+allow role:r1 * /*
+allow role:r28 * /c/b
+member u74 r3
+allow user:u106 * /a/*
+allow role:r44 write /a/c
+inherit r10 r13
+inherit r49 r54
+member u81 r35
+allow role:r50 write /a/a/*
+member u68 r5
+deny user:u20 read /b/*
+member u11 r20
+inherit r34 r57
+allow role:r52 * /b/*
+member u97 r29
+allow role:r26 write /c/*
+member u111 r53
+member u29 r32
+allow role:r55 write /a/c
+allow user:u56 write /b/*
+allow user:u104 * /c/*
+inherit r53 r41
+allow user:u18 write /a/*
+allow role:r39 * /*
+allow role:r34 * /b/c
+allow role:r20 write /b/c/a/*
+deny role:r19 read /c/a/b/*
+member u19 r14
+deny user:u86 * /b/*
+allow user:u62 * /*
+member u67 r21
+inherit r4 r41
+allow role:r22 read /b
+allow user:u103 write /a/a/a/*
+allow role:r36 read /a/b
+allow user:u22 read /*
+allow role:r23 * /a/a/c
+allow role:r45 read /c/c/c/*
+member u42 r17
+allow role:r59 * /*
+member u40 r38
+deny role:r19 write /b/c/b
+allow user:u33 write /a/b/*
+member u63 r2
+allow role:r30 write /a/b
+allow user:u91 write /a/c/a/*
+allow role:r42 * /*
+inherit r50 r59
+inherit r30 r2
+allow role:r13 write /b/a
+inherit r12 r49
+allow role:r24 write /b/*
+member u76 r26
+allow user:u47 read /b/c/a/*
+member u79 r22
+allow user:u99 * /c/a
+allow role:r2 write /b/c/*
+allow role:r31 * /*
+deny user:u41 write /c/a
+member u13 r52
+inherit r24 r14
+inherit r27 r55
+allow role:r40 write /c/b/a/*
+allow role:r14 write /c/c/c
+inherit r2 r28
+inherit r43 r27
+member u15 r32
+allow role:r55 read /c/b/b
+allow user:u74 write /a/b/a
+allow role:r55 read /b/b
+allow role:r15 write /a
+allow role:r15 write /c/b/*
+member u98 r35
+allow user:u63 write /b/b/*
+deny user:u83 write /b
+deny role:r29 * /c/c/*
+allow role:r43 write /c/a
+allow role:r2 read /a/c/*
+deny role:r46 read /*
+deny user:u101 write /a/b
+allow role:r37 write /b/b/b
+allow role:r33 write /a/*
+allow role:r14 write /*
+allow user:u95 write /c/b/a
+allow user:u92 write /a/a
+allow user:u91 read /c
+deny user:u94 write /*
+allow user:u4 read /c/a
+allow role:r27 read /b/*
+deny role:r55 * /b/b/b
+allow role:r3 read /c/c/*
+allow user:u15 * /a/a/b/*
+member u14 r48
+allow role:r15 write /c/a/b
+inherit r27 r44
+allow user:u0 * /c/a/b
+deny role:r56 * /b/a/c
+allow role:r3 * /a
+allow role:r46 write /b
+member u2 r44
+deny user:u62 read /c/b/b/*
+member u6 r14
+deny role:r54 * /*
+deny role:r8 read /a/b/*
+member u111 r8
+allow user:u28 write /c/b/c
+allow role:r3 write /a/b/*
+member u113 r9
+allow user:u0 write /a/a/b
+allow role:r53 * /b/a/b
+member u4 r45
+allow user:u20 * /a/c/*
+allow role:r48 * /*
+deny user:u6 * /b/*
+allow role:r0 write /c
+member u88 r23
+deny user:u55 write /a/a/*
+member u107 r58
+allow role:r1 read /c/c/b
+allow role:r34 read /c/c/c/*
+allow role:r35 read /c/a
+allow role:r32 read /b/c/a/*
+inherit r4 r10
+inherit r3 r29
+allow user:u84 * /b/b/*
+allow user:u14 write /a/c
+deny user:u70 * /b/c/a/*
+allow role:r45 * /c
+allow role:r1 write /a/b/a/*
+allow role:r44 read /b/b/*
+allow role:r49 write /*
+allow role:r36 read /c
+deny role:r52 read /*
+allow user:u61 * /a/c/c
+inherit r50 r45
+allow role:r0 write /c/b/*
+deny role:r42 write /b/*
+allow user:u76 read /b/c/*
+allow role:r22 * /b/*
+allow user:u110 read /c/b
+member u85 r36
+member u102 r41
+allow user:u95 write /c/a
+inherit r2 r25
+allow user:u85 read /c/c
+deny role:r55 write /b
+allow role:r31 read /a/c/*
+allow role:r37 write /c/c
+member u7 r49
+allow user:u117 write /a
+deny user:u29 read /a/*
+inherit r46 r52
+inherit r42 r25
+allow role:r15 read /c
+member u104 r18
+member u112 r15
+allow role:r36 * /c/a/c
+inherit r15 r23
+inherit r23 r6
+deny role:r59 * /b/*
+allow role:r8 write /c/a
+deny role:r59 * /a/a/*
+deny user:u13 write /b/b
+allow role:r43 * /c/b/b
+member u7 r9
+member u29 r43
+allow role:r19 read /c/b/c/*
+deny role:r44 write /b/*
+deny role:r34 * /b/c/c
+deny role:r52 read /a/c/c
+inherit r6 r15
+member u50 r52
+allow role:r13 write /b
+allow user:u65 read /b
+deny role:r58 write /b
+member u50 r42
+member u102 r8
+allow role:r25 write /b/b/*
+allow role:r53 read /b/b/c/*
+deny user:u30 read /c
+allow role:r17 * /b/c/a
+deny role:r41 write /c/*
+member u12 r24
+allow role:r4 write /c/a/a/*
+allow role:r3 read /b/*
+allow role:r29 write /c
+allow user:u29 read /c/c/b/*
+allow user:u87 read /a/c/*
+member u36 r0
+inherit r49 r39
+allow role:r57 * /b/*
+deny user:u94 read /a/*
+allow user:u99 * /b/b/a/*
+member u75 r59
+allow role:r25 read /b/c/a/*
+inherit r49 r9
+member u76 r17
+allow user:u28 * /c/a/*
+allow user:u24 write /b
+allow role:r22 read /c/b/b
+allow role:r57 * /a/a/b
+member u112 r49
+inherit r34 r54
+inherit r36 r49
+allow user:u24 * /c/c/a
+deny role:r9 * /b/b/a/*
+allow role:r9 write /c/b/b/*
+allow role:r13 write /c/b
+allow user:u115 * /b/a
+member u55 r51
+inherit r39 r12
+member u42 r30
+member u57 r44
+member u23 r57
+allow role:r44 read /c
+allow role:r46 write /a/b/c/*
+allow role:r53 write /c/b/*
+deny role:r49 read /b
+inherit r36 r0
+deny user:u19 * /a/a/c
+deny user:u100 read /b
+allow role:r55 write /a/c/a/*
+inherit r40 r22
+member u26 r20
+member u107 r8
+deny role:r8 write /c/c/*
+allow user:u12 * /a/c/b/*
+allow role:r10 read /a/c/a
+deny user:u68 write /c/a/c
+member u18 r41
+allow role:r36 * /b/b/a/*
+inherit r32 r11
+allow role:r25 read /c/b
+allow role:r20 read /c/c/*
+allow role:r57 read /a/*
+deny user:u101 * /a/c/b/*
+allow role:r48 write /c/*
+member u23 r44
+member u27 r27
+allow role:r45 write /*
+allow role:r34 write /c/b/a
+inherit r44 r7
+allow role:r22 write /b/b/a/*
+allow role:r14 write /c/c/a/*
+inherit r55 r25
+allow user:u108 * /*
+deny role:r3 read /b
+inherit r6 r56
+allow user:u81 read /a/a/b/*
+allow role:r37 write /c/c/*
+allow role:r15 * /a
+allow role:r33 * /a/c/a/*
+member u22 r16
+allow role:r47 write /b/c/c/*
+allow role:r48 * /a/b/c/*
+allow user:u40 write /b
+deny user:u56 read /a/a/a/*
+member u39 r50
+deny user:u56 read /c/c/b
+deny user:u112 * /b/*
+member u82 r37
+allow role:r21 * /b/b/a/*
+allow user:u115 write /a/*
+allow user:u112 read /c
+inherit r53 r56
+allow role:r5 write /c/*
+deny user:u32 write /c/*
+inherit r45 r46
+allow user:u119 read /c/b/*
+allow role:r35 write /a/c
+allow role:r53 * /*
+deny user:u14 write /b/a/*
+allow role:r35 read /b/*
+allow user:u102 write /b
+member u78 r3
+inherit r51 r56
+allow role:r27 read /c/b
+inherit r47 r32
+allow user:u107 read /c/*
+allow role:r18 write /b/*
+allow role:r58 read /*
+allow role:r59 write /*
+member u15 r33
+inherit r23 r7
+deny role:r32 read /c/c/*
+member u86 r37
+allow role:r15 read /*
+allow role:r54 write /b
+inherit r39 r27
+member u84 r45
+member u73 r21
+deny role:r41 write /b/*
+member u67 r3
+allow role:r55 * /a
+allow role:r41 write /c/*
+inherit r31 r29
+allow role:r56 * /b/c/a
+member u93 r29
+allow user:u11 * /b
+deny user:u87 read /a/c/*
+deny user:u58 read /a/a/b
+deny role:r38 read /b/b/*
+inherit r48 r45
+deny role:r16 read /c/a
+allow role:r29 * /b/c/c
+deny role:r21 * /c/b/c/*
+deny role:r34 * /c/*
+member u56 r58
+allow user:u47 write /c/*
+member u64 r1
+allow user:u40 * /a
+member u43 r47
+deny role:r2 write /c
+allow role:r29 write /c/a
+member u95 r14
+deny role:r10 * /c/b/*
+member u73 r14
+deny role:r12 * /a/b
+deny role:r50 * /c/a
+member u15 r42
+allow role:r47 write /c/b/c
+allow role:r52 read /a/*
+deny role:r46 write /b/a/c
+inherit r31 r55
+deny role:r45 write /b
+deny role:r42 read /c/a/c/*
+member u43 r13
+allow user:u99 * /*
+deny role:r28 write /c/*
+deny role:r19 * /b/*
+inherit r29 r17
+allow role:r20 read /c/c
+member u41 r52
+allow user:u61 read /b/b/*
+deny role:r46 read /c/b/c
+allow role:r36 * /a
+deny role:r23 write /a/b/a
+deny role:r19 write /a
+deny role:r2 * /c/c/b
+deny role:r19 write /b/b/c
+deny role:r46 * /c/a/b/*
+inherit r42 r46
+allow role:r11 read /c
+allow user:u29 read /c/c/b
+allow user:u100 * /c/b
+allow role:r53 * /b
+member u33 r19
+allow user:u39 * /c
+allow role:r45 read /c/c/*
+member u116 r2
+allow role:r28 write /b/b/*
+deny role:r6 read /b/c/*
+deny role:r36 * /a/b/b/*
+allow user:u65 read /b
+member u12 r18
+allow role:r15 read /b/*
+inherit r51 r5
+deny user:u111 read /c/b
+allow role:r40 write /c/c/*
+allow user:u6 read /a/c/*
+member u85 r49
+allow user:u106 write /a/*
+member u18 r53
+inherit r53 r34
+allow role:r4 write /a/a/b/*
+allow role:r44 * /a/c/c
+inherit r18 r4
+inherit r52 r18
+member u66 r19
+allow role:r48 * /b/a/b/*
+allow role:r16 write /*
+member u35 r1
+deny role:r3 * /a
+allow role:r42 write /c/*
+allow role:r6 write /c/a
+allow user:u66 * /*
+deny user:u44 read /*
+allow role:r8 * /c/a
+allow role:r59 write /a/*
+deny user:u35 read /b/a/*
+deny role:r19 * /a/b/a/*
+allow role:r8 write /c/*
+deny role:r39 * /a/b/b
+inherit r51 r56
+inherit r15 r4
+member u1 r18
+allow user:u70 * /c/c/a
+member u32 r24
+member u30 r43
+allow role:r12 * /*
+allow role:r15 write /b/a/b
+member u106 r2
+allow role:r28 read /b/b/a
+member u31 r6
+member u35 r15
+deny role:r50 write /a/b/a/*
+deny role:r31 read /c/b/*
+allow user:u98 read /a
+allow role:r43 write /b/c/*
+deny user:u6 read /b/b
+inherit r21 r40
+inherit r59 r14
+member u96 r18
+inherit r45 r10
+allow role:r23 read /c/*
+allow role:r18 * /b/a/b
+allow role:r52 write /a/b/c
+deny role:r42 read /a
+allow user:u47 write /a/c/*
+member u94 r27
+member u5 r41
+inherit r28 r15
+member u57 r2
+inherit r48 r4
+allow role:r48 read /c/b
+member u53 r6
+member u78 r11
+allow role:r23 read /a/a/*
+member u52 r18
+allow role:r19 read /c/a/b
+deny role:r41 read /c/*
+member u93 r26
+allow role:r20 write /b
+member u78 r45
+allow role:r26 write /a/b/*
+inherit r36 r49
+allow role:r20 write /c/b
+member u100 r39
+allow role:r58 read /b/c/*
+deny user:u119 write /*
+allow user:u39 read /c/a/*
+allow role:r51 write /c/b/c
+allow role:r6 write /b/a/b
+allow user:u82 * /c/c/*
+deny role:r20 * /a/a/c/*
+inherit r6 r9
+deny role:r11 read /b/*
+inherit r43 r28
+member u6 r24
+allow role:r5 write /c/c
+allow role:r34 read /a/a/*
+inherit r13 r48
+deny role:r32 * /c/a/c/*
+allow role:r17 write /c/a/*
+allow user:u3 * /a/a/a/*
+deny role:r46 write /c/*
+inherit r36 r13
+member u102 r8
+inherit r21 r0
+allow role:r37 write /b/b/b/*
+inherit r22 r37
+member u83 r44
+allow user:u7 read /a/c/a
+allow role:r44 * /b/*
+allow user:u44 * /a/*
+allow user:u51 * /c/a/c/*
+inherit r28 r50
+allow role:r35 write /c/a/a
+deny role:r3 write /c/b/b/*
+allow role:r8 * /c/c/a/*
+member u98 r33
+inherit r50 r59
+member u52 r0
+allow role:r45 * /a/a/a
+allow role:r45 read /b
+allow user:u110 read /a/*
+allow role:r24 write /a
+member u14 r15
+allow user:u27 write /c/a/a/*
+allow user:u46 read /b/c
+deny role:r46 * /a/*
+allow role:r15 * /b
+allow user:u104 read /b/c/*
+allow role:r20 * /c/b/b/*
+deny role:r3 read /a
+allow role:r33 read /b/c/*
+inherit r15 r33
+member u40 r17
+member u8 r54
+allow role:r13 * /c
+inherit r28 r41
+deny role:r1 read /a/a
+deny role:r55 write /*
+deny role:r15 write /c/b/b/*
+allow role:r32 write /*
+allow role:r40 * /b/a/b
+allow role:r51 read /a
+deny role:r14 * /a/b/*
+allow role:r55 * /c/*
+allow user:u89 read /a/c/c
+allow role:r32 write /c/a
+inherit r54 r34
+allow role:r56 * /b/b/c
+allow role:r47 read /c/b/a/*
+allow user:u97 write /a/c
+allow role:r39 * /c/c
+allow user:u6 read /c/*
+member u117 r10
+member u90 r26
+inherit r37 r16
+allow role:r43 * /b
+member u20 r14
+allow user:u108 read /c/b/*
+inherit r3 r45
+member u104 r42
+allow user:u114 * /a/*
+allow role:r41 read /a/c/*
+member u58 r19
+allow role:r18 write /c
+deny user:u64 write /a/b
+inherit r5 r42
+allow role:r16 write /b
+deny user:u44 read /c
+allow role:r50 write /a/*
+deny role:r9 * /c/b/a
+allow role:r9 write /a/*
+member u21 r4
+deny user:u54 * /c/a/b/*
+member u29 r25
+inherit r42 r19
+inherit r15 r15
+allow user:u25 * /a/b
+inherit r49 r2
+allow user:u103 write /a/c/*
+allow role:r53 * /b/b
+allow role:r23 * /c/c/*
+member u75 r1
+deny user:u46 read /a/a/*
+deny role:r32 write /b/c/b/*
+allow user:u1 write /c/c/*
+allow user:u71 write /a/b/b/*
+allow role:r5 read /b/c/c
+allow role:r40 write /c/c/*
+allow user:u85 read /c/b/*
+member u13 r7
+deny user:u14 * /c/c/*
+allow role:r50 read /a/a/*
+inherit r57 r44
+member u113 r28
+allow user:u102 write /*
+member u23 r33
+allow user:u0 read /c
+member u103 r47
+member u68 r52
+inherit r49 r11
+deny role:r48 write /b/*
+deny role:r29 write /b/b/*
+member u61 r21
+inherit r28 r30
+member u49 r6
+inherit r13 r18
+allow user:u19 * /b/*
+member u19 r34
+allow user:u106 write /c/c
+deny role:r59 * /b/a/*
+inherit r58 r34
+allow user:u64 * /b/a/*
+allow role:r0 read /b/b/b/*
+allow role:r9 write /b/b/b/*
+allow user:u59 write /a
+inherit r23 r50
+deny user:u47 read /a
+allow role:r15 * /*
+member u64 r29
+allow role:r6 write /a/c/c/*
+member u98 r3
+inherit r30 r5
+member u22 r56
+allow role:r47 write /a/b/b
+deny role:r42 read /a/a/*
+inherit r51 r32
+inherit r58 r5
+deny role:r58 read /*
+deny role:r8 read /b/a
+allow role:r39 write /b/a/c/*
+allow role:r40 read /a/a
+member u112 r37
+inherit r59 r28
+deny role:r4 read /a/c/b/*
+deny user:u93 read /a/b/*
+allow role:r59 write /a/c/*
+allow role:r39 read /c/b/*
+allow role:r15 * /b/a
+allow user:u88 * /c
+inherit r53 r23
+deny user:u117 read /c/b
+allow user:u60 read /c/a/a
+inherit r17 r52
+deny user:u20 write /b/*
+inherit r25 r10
+member u118 r55
+deny user:u100 write /a/c/c/*
+allow role:r57 read /*
+allow role:r25 * /c/a
+member u58 r38
+deny role:r44 read /c
+allow user:u100 write /c/c/a
+deny user:u86 * /a/c/c
+member u57 r9
+allow user:u42 * /a/a/c
+deny role:r46 read /*
+member u36 r58
+inherit r16 r7
+inherit r59 r33
+inherit r39 r2
+deny role:r59 read /b/a/*
+member u110 r21
+allow role:r18 write /b/a
+member u94 r13
+allow user:u52 write /a/b/b
+allow role:r57 write /b
+member u64 r12
+inherit r52 r0
+allow role:r18 * /c/b/a
+deny role:r59 write /c/*
+member u39 r26
+member u3 r12
+member u54 r55
+deny role:r49 write /b
+allow role:r0 read /a/c/b
+inherit r47 r14
+deny role:r42 * /a
+allow role:r19 write /a/a
+deny role:r24 write /a/c/c
+allow user:u56 write /b/b
+member u15 r46
+member u57 r37
+allow role:r22 read /a
+deny user:u115 read /a/a/*
+allow role:r12 write /*
+inherit r54 r8
+inherit r49 r44
+deny user:u12 * /c/c/*
+deny user:u3 read /c/c/b
+member u99 r35
+member u102 r15
+deny role:r42 * /b/c/*
+inherit r45 r9
+member u81 r43
+inherit r28 r59
+allow role:r16 * /a/c
+allow role:r57 read /a
+allow role:r41 write /b/a/a/*
+deny role:r40 * /a/b/c/*
+allow user:u81 read /b/a
+allow role:r42 * /a/c
+deny role:r56 * /a/b/c
+allow role:r51 read /*
+allow user:u18 write /*
+allow role:r5 * /b/b
+allow role:r59 * /c/a/b
+member u77 r52
+allow role:r17 * /*
+member u87 r15
+member u18 r4
+inherit r25 r24
+deny role:r34 read /c/b/*
+allow role:r46 write /a
+member u28 r56
+member u61 r46
+member u96 r58
+allow role:r10 read /a/c/a/*
+allow role:r18 write /b/c/*
+deny user:u78 write /b
+allow role:r11 read /*
+deny role:r56 * /b/b/c
+member u74 r22
+inherit r35 r0
+allow role:r41 read /c/c
+allow role:r19 read /*
+allow role:r43 read /b/a/b/*
+inherit r4 r26
+member u60 r10
+allow user:u51 read /b
+allow role:r21 write /c/*
+deny role:r12 * /a/c/c
+allow role:r32 * /a
+deny user:u117 write /a/b/c
+member u119 r29
+allow role:r57 * /a/*
+allow role:r40 * /*
+allow role:r55 write /a/*
+member u93 r21
+deny user:u9 * /b/c/a
+allow role:r3 read /b/a
+deny role:r43 write /a
+deny role:r32 * /c/c/c
+member u4 r56
+deny role:r31 * /a/c/c
+deny role:r32 write /b/c/b/*
+allow role:r14 write /b/*
+inherit r25 r1
+allow user:u11 write /c/*
+member u92 r4
+member u56 r13
+allow role:r34 * /a/c/b/*
+member u58 r25
+inherit r27 r56
+allow role:r45 read /b/b/*
+member u84 r59
+member u31 r17
+inherit r6 r58
+deny user:u113 read /*
+deny role:r49 * /c
+member u105 r20
+member u100 r42
+deny role:r29 read /a/c/*
+allow role:r24 write /c/b
+member u92 r38
+member u42 r57
+allow role:r29 read /c/a/a/*
+member u69 r59
+allow user:u35 read /b/a
+allow role:r49 read /c/c/b
+allow role:r27 write /c/*
+member u21 r21
+deny user:u0 * /a/c/a/*
+inherit r22 r44
+allow user:u93 read /c/a/c/*
+allow user:u21 write /c/a/*
+member u87 r12
+member u72 r54
+allow role:r24 * /b
+inherit r39 r2
+deny user:u99 read /a
+member u100 r31
+allow role:r32 * /a/*
+allow role:r29 read /c
+allow role:r38 read /b/b/*
+allow user:u60 * /b/c/c/*
+inherit r57 r3
+member u92 r56
+member u1 r27
+allow role:r48 * /c/c/a/*
+allow user:u59 write /b/c/*
+allow role:r55 * /a/b/b
+deny user:u116 * /a/c/*
+deny role:r9 read /*
+inherit r56 r35
+allow user:u57 * /b/*
+allow role:r46 write /b/b/c
+member u115 r32
+inherit r25 r2
+allow user:u119 write /a/c/*
+member u14 r27
+member u37 r42
+inherit r59 r59
+inherit r3 r25
+allow user:u75 read /c/b
+allow role:r16 read /c/c/c
+inherit r57 r3
+allow role:r22 read /b/b/*
+allow role:r16 * /c/a/*
+allow user:u45 read /c/*
+allow role:r20 read /*
+allow user:u102 read /c/c/*
+allow user:u97 write /b/a/b/*
+allow user:u90 * /c/*
+deny user:u8 write /a/*
+allow role:r23 write /a/c/a/*
+allow user:u102 read /a/*
+allow user:u94 read /a
+deny role:r40 * /c
+allow role:r36 * /b/c/c/*
+deny role:r18 read /c/c/b
+member u17 r42
+deny role:r19 read /b/a/a/*
+inherit r49 r58
+inherit r54 r27
+deny role:r6 read /b/c/*
+allow user:u15 * /c/a/b
+deny role:r0 read /b/b/c
+member u10 r43
+allow role:r9 read /*
+member u59 r17
+deny role:r58 * /b/*
+allow role:r57 write /c/b/b/*
+allow role:r12 write /c/a
+allow role:r19 write /c/a/b/*
+allow user:u79 * /a/c/a
+allow user:u53 write /b/b/c/*
+deny role:r5 write /b
+member u60 r27
+member u44 r49
+allow role:r19 * /a/a/b
+allow user:u8 read /*
+member u76 r0
+allow user:u38 write /c
+member u63 r48
+inherit r53 r42
+deny role:r10 write /b/a
+allow user:u56 read /a
+allow user:u30 read /b/a/b
+member u95 r29
+allow role:r8 * /b
+allow user:u49 write /c/*
+deny user:u88 * /b/c
+allow user:u16 write /c/c/*
+member u85 r25
+allow role:r35 read /*
+inherit r4 r11
+allow role:r24 read /a
+allow role:r32 write /b
+allow role:r43 read /b/c/*
+deny user:u75 * /b
+deny user:u31 * /c/*
+member u33 r27
+allow role:r23 * /b/b/a/*
+allow role:r32 read /a/b/c
+allow role:r21 write /a/a/*
+allow role:r39 * /a/b/c
+allow user:u27 * /c
+allow role:r6 read /a/*
+allow user:u19 * /c/c/*
+inherit r58 r28
+member u95 r24
+deny role:r57 * /c/c
+member u115 r6
+allow user:u57 read /b/c/c
+allow role:r58 * /b/c/c
+allow role:r6 read /a/a/*
+member u42 r28
+inherit r12 r31
+inherit r59 r26
+member u26 r47
+allow role:r35 write /b/b/b
+deny role:r1 read /c/b/c/*
+allow user:u87 write /a/a/*
+member u55 r4
+allow role:r26 read /a/*
+allow role:r43 read /a/c/*
+allow role:r4 write /c/a/a
+allow role:r1 write /a/*
+deny role:r47 write /a/b
+allow role:r9 read /c/b/b/*
+allow role:r32 read /b/c
+member u39 r27
+member u59 r46
+allow role:r42 * /c/c/c/*
+allow role:r47 read /a/*
+deny role:r59 read /a/c
+member u17 r33
+deny role:r48 write /a/c
+inherit r18 r36
+allow role:r44 write /c
+deny role:r54 * /b/*
+inherit r52 r28
+deny user:u25 write /c/b/b
+deny role:r58 write /c/a/b/*
+member u86 r7
+deny role:r17 * /c/b/b
+deny role:r17 * /a
+allow role:r15 * /a/c/*
+allow role:r35 write /a/b/c
+900
+u33 read /b
+u53 read /b
+u118 read /a/c/a
+u45 write /a/c
+u10 write /a/c/a
+u107 read /c/a
+u54 write /b
+u102 read /b/c
+u72 read /a/a
+u67 read /b/b/a
+u77 read /a/b/c
+u42 write /c/c
+u0 write /b
+u104 read /b
+u107 write /c
+u26 read /a
+u110 read /a/b/c
+u76 write /c/a/b
+u111 read /b
+u34 read /c/a
+u22 read /a/c/b
+u19 write /a/a/b
+u47 read /b
+u27 read /a/b/a
+u113 write /b
+u14 read /c/a/c
+u88 read /b
+u80 write /a/a/c
+u30 read /b
+u27 read /a
+u3 write /a/c/c
+u75 write /b/b/a
+u118 read /c/c
+u18 read /c/c
+u81 write /c
+u89 write /c/b/a
+u41 write /c/b
+u8 read /b
+u25 read /c
+u66 read /b/a
+u31 read /b/b/c
+u23 write /a
+u68 read /b
+u19 read /b/b/b
+u0 read /b/b
+u73 write /a
+u107 write /b/a/b
+u99 write /b
+u101 write /a
+u53 write /c/a
+u84 read /b/b/b
+u116 write /a/a/c
+u90 write /a
+u24 write /c
+u87 write /a
+u59 read /c
+u79 write /c
+u93 read /c
+u98 write /a/b
+u79 read /a/b/a
+u103 write /a/c
+u35 write /b/a/a
+u35 read /a
+u60 write /c/b/b
+u102 write /a/a/c
+u108 read /c/b/a
+u56 write /b/a
+u98 write /c/a/a
+u46 read /a
+u23 write /b/b/a
+u78 read /b/a/a
+u52 read /b
+u86 write /c/b
+u0 read /c
+u90 read /c
+u62 write /c/a/a
+u24 write /a
+u4 write /a/a/a
+u42 read /a/c
+u80 read /c/a/b
+u78 write /a
+u55 write /a
+u51 write /c
+u27 read /c
+u90 write /a
+u114 read /a
+u87 read /c/b/b
+u26 write /c/b/a
+u98 read /a/b
+u19 write /c/c/c
+u55 write /b
+u33 read /b
+u12 write /a/c
+u19 read /a
+u22 write /b/a/c
+u68 read /a/c/c
+u30 read /a
+u23 read /b
+u31 read /c/c/b
+u34 read /c
+u105 write /c/a
+u48 read /c/c
+u45 read /a/b/a
+u53 read /a
+u26 read /c/c
+u13 read /a/c/b
+u29 read /a/c/b
+u35 write /c/a
+u54 read /c
+u52 read /c/a/b
+u60 read /a/c
+u40 write /c/a/a
+u40 read /b/b/b
+u92 read /a
+u83 write /b
+u4 read /b/b
+u44 write /a/c
+u68 read /a
+u114 read /a/a
+u6 write /b
+u9 write /a/c
+u44 write /c/c
+u83 read /c/a/a
+u111 read /c/a/b
+u7 write /b
+u14 write /c/a
+u119 write /b/a/b
+u114 write /c/a/c
+u74 write /b/c
+u75 read /b
+u20 write /a/c/b
+u89 write /b/c/c
+u44 write /a
+u85 read /c/c
+u100 write /b/b/b
+u9 write /b/b/c
+u42 write /b/c
+u52 read /c/c
+u49 read /b/c
+u43 write /c/c
+u63 read /b/b
+u65 read /b/c/a
+u93 read /a
+u103 write /a/c/c
+u84 write /a/b/c
+u35 read /b
+u82 read /a/b/b
+u17 read /b/b/b
+u63 read /c
+u53 write /b/c/c
+u43 read /b/c/c
+u15 write /c
+u7 read /c
+u77 write /b
+u91 read /c/b
+u75 write /b/b
+u1 read /b
+u17 write /c
+u61 write /a/b/c
+u73 write /b/c
+u99 write /b
+u6 read /c/c
+u87 write /a
+u104 write /c
+u91 write /a
+u97 write /a
+u94 read /c/c
+u37 write /a/a
+u19 write /b/b/c
+u48 write /a/b/a
+u89 read /a
+u38 write /c
+u60 write /b/a
+u41 read /a/c/a
+u52 write /a/b/b
+u16 write /a
+u67 write /a
+u94 write /a/b
+u58 write /a
+u25 read /c/b/c
+u105 read /c
+u95 read /b/c/a
+u61 read /a/c
+u20 write /a/a/c
+u9 read /c/b/c
+u35 read /c/c
+u15 read /c/b/b
+u109 read /b
+u104 write /b/c/b
+u66 write /b/b/b
+u32 write /c
+u109 write /a
+u82 write /b/b
+u72 write /a
+u61 read /b/b
+u49 write /c/b/a
+u110 read /c/b/b
+u27 write /c
+u64 write /a/b/c
+u19 read /c/b/c
+u58 write /a/a/b
+u70 read /b/a
+u42 read /b/c
+u67 write /c
+u72 read /a
+u70 write /b
+u42 write /a/b
+u5 write /a/a/b
+u56 read /b
+u50 read /c
+u77 write /b/c/c
+u20 read /b/c/a
+u99 read /a/b
+u19 read /c/a
+u5 read /a
+u91 write /a/a
+u44 write /a/c
+u70 read /c/c/b
+u78 write /c/a
+u37 read /b
+u84 read /b/b/b
+u89 write /c/b
+u28 read /b/a/b
+u23 write /b
+u88 read /b/b/a
+u90 write /c/a/c
+u7 read /c
+u106 write /b/c/a
+u108 read /c/a
+u115 write /b/c/c
+u40 write /a
+u7 write /c/c/a
+u86 read /a
+u54 write /a
+u26 read /c/a
+u48 write /c
+u90 write /b/b/c
+u26 read /c/c/a
+u83 read /c
+u64 read /b
+u37 write /a/b
+u107 write /a
+u84 read /b
+u38 write /a/b/a
+u75 read /a/b
+u34 write /c
+u81 write /b
+u5 write /a/c
+u42 read /a/b/b
+u16 read /b
+u33 write /b/a
+u12 read /a/a
+u29 write /c
+u75 read /a/a
+u13 read /b
+u5 write /a
+u58 read /c
+u95 read /b
+u96 read /a
+u73 read /a
+u79 write /c/c/c
+u7 read /b
+u67 write /b
+u108 read /a/b
+u51 write /a/c
+u98 write /c/b/c
+u41 write /b/c/b
+u66 read /c/a/c
+u37 read /b/c/a
+u100 write /a/a
+u10 read /a
+u33 write /b/a/b
+u9 write /c/c
+u115 read /a/a
+u6 read /b
+u64 read /b/b
+u85 write /b/a
+u13 write /a/c/b
+u19 write /a/b
+u111 read /c/c
+u47 write /a/b/b
+u18 read /b
+u51 write /b/c/a
+u76 write /a/a
+u88 write /b
+u99 write /a
+u15 read /b
+u80 read /c
+u31 read /a/c/b
+u91 write /b/a/c
+u28 read /a/b
+u100 write /c/c/b
+u3 write /c/a/c
+u112 write /c/c
+u118 read /b
+u82 read /b/a
+u74 read /c
+u20 read /b/a/c
+u15 read /a
+u90 write /b/b
+u25 write /b/a/a
+u110 write /b/a/c
+u48 read /a/a
+u45 read /a/c
+u32 write /c/a/a
+u89 read /b/a/b
+u17 write /a
+u79 write /b
+u96 read /c/c
+u53 write /b/b/b
+u39 read /b/c
+u71 read /a
+u54 read /b
+u79 read /b/c/a
+u101 write /c/b
+u80 write /b/c/a
+u117 write /c/b
+u45 read /c
+u1 read /c/b/b
+u42 read /a/c/a
+u63 read /b
+u29 write /c/b
+u45 read /b
+u118 write /a
+u28 write /a/a
+u23 read /b/b/b
+u115 write /c/c/c
+u14 write /a/c
+u75 read /c/a/c
+u16 write /a
+u117 read /b
+u102 read /c/b
+u32 write /b/b/c
+u70 write /a/a
+u80 read /a/a
+u63 read /c/a
+u99 write /c
+u16 write /b/a/b
+u15 read /b/b/c
+u54 read /b/a
+u15 read /c/c
+u25 write /a/b/a
+u43 read /b
+u90 read /a/c/a
+u92 write /c/a
+u106 read /c
+u88 read /b
+u35 write /a/c/a
+u75 write /b
+u6 write /c/a/b
+u12 read /c/c
+u69 write /a
+u5 write /a/a
+u51 read /c/c/c
+u60 write /c/b/c
+u93 read /b
+u26 write /a/a/a
+u49 write /a
+u72 read /b
+u81 read /a/c
+u93 write /a
+u15 write /b
+u37 write /a
+u39 write /c
+u111 write /a
+u74 read /b/a
+u105 write /c/b/c
+u75 read /b/a/a
+u46 read /b
+u70 write /b
+u55 write /c
+u14 read /b/a
+u50 read /c/b/c
+u14 read /c/a
+u99 write /c/c
+u4 write /a/c
+u105 read /b/c
+u98 write /c/b
+u77 write /c/a
+u113 write /b/a
+u105 write /b
+u57 read /a/c/c
+u77 read /a
+u45 read /c/b
+u6 write /a/c/c
+u27 read /a/a
+u35 write /c
+u22 write /a/b
+u83 write /a
+u8 read /b
+u82 read /a/c/b
+u7 write /b
+u94 read /a
+u25 write /a
+u0 read /a/b/b
+u92 write /a/b/a
+u12 write /b/c/a
+u79 write /c
+u33 read /b/c/b
+u18 read /c/b/c
+u54 read /c/b/b
+u52 read /a/b
+u53 write /b
+u37 read /a/b
+u83 read /a/a
+u7 read /c/c
+u44 read /c/a
+u34 read /a
+u2 write /b/c/b
+u61 read /a/a/b
+u19 write /b/b
+u84 read /b/c/b
+u95 write /b
+u43 write /b
+u102 write /a/c/a
+u25 read /a/b/a
+u45 read /b/a/b
+u41 write /c
+u62 write /a/c
+u17 read /a/b
+u83 write /c/c
+u10 write /b
+u7 write /c/b
+u5 read /b
+u98 read /a
+u53 write /a/a
+u79 read /c/c
+u7 write /a/a/a
+u16 read /b
+u73 write /a/a/b
+u34 read /a/a
+u4 write /a/c/c
+u18 write /c
+u12 read /a
+u68 read /a
+u108 read /a
+u117 write /a/b/b
+u90 read /b/c/a
+u50 read /b/b/b
+u98 read /c/c/a
+u45 write /c/c/a
+u6 write /a/a
+u113 read /b/b
+u3 read /b/c/a
+u19 read /c/a
+u47 read /a/c
+u98 read /c
+u36 write /a/b
+u65 read /a/c/a
+u60 write /a/c
+u104 read /a/c
+u58 read /b
+u85 read /c/b/b
+u46 read /c
+u27 write /c/b
+u94 read /c
+u28 write /c/b
+u82 read /c
+u65 read /a/c
+u5 write /c
+u30 read /a/b/c
+u10 read /b/c
+u45 read /b
+u53 write /a/a/a
+u91 read /c
+u119 write /b/a
+u73 write /a/b/b
+u106 read /a/b
+u54 write /c
+u88 write /b/c/b
+u40 write /b/a
+u31 read /b/b/a
+u71 read /b
+u45 read /c
+u78 read /a/c/c
+u27 read /c
+u42 read /c/b/b
+u49 write /a
+u74 read /a
+u83 write /c/c/a
+u38 write /b/b
+u31 write /b/c
+u97 write /a
+u32 write /b
+u118 write /a/a
+u31 write /c
+u27 read /c
+u97 write /a/a/b
+u117 read /a/b/b
+u4 write /c
+u26 write /b
+u99 write /a/b/c
+u71 read /c/b/c
+u17 read /b/c
+u48 read /b
+u105 write /c/c/a
+u68 read /a
+u117 read /c/a
+u17 write /c/a
+u28 write /b
+u35 write /a/b/a
+u25 read /b
+u67 read /c/b
+u115 read /c/a/c
+u91 write /c/c/a
+u95 write /c/c/a
+u98 read /c
+u32 read /a
+u46 write /c
+u22 read /a/a
+u53 read /a/c/b
+u80 read /a/b/b
+u102 write /c
+u33 read /c
+u37 write /c
+u29 read /c/b
+u85 read /c/c/a
+u46 read /a/a
+u54 write /b
+u51 read /b
+u64 read /a/b
+u68 write /b/b/b
+u7 read /a
+u9 read /c/b/c
+u99 write /b/b/c
+u2 read /a
+u16 write /c/c/c
+u55 write /c/b/a
+u21 read /c/c/a
+u52 read /b/c/c
+u23 read /c/b/b
+u52 write /a/c
+u90 write /a/b
+u10 write /c
+u65 write /a
+u42 write /a/b/c
+u19 read /b
+u107 write /a/c
+u4 read /a/c
+u41 write /b/b
+u107 write /b/a/c
+u46 read /c/c
+u72 write /b
+u55 write /b/a
+u18 read /c/c
+u18 read /b
+u65 read /a/b
+u18 read /a
+u96 read /c/a
+u32 write /b/c/c
+u105 write /b
+u113 read /c/b/c
+u99 read /b
+u40 write /c
+u52 write /c/a
+u61 write /a/a
+u65 read /b/b/b
+u63 write /c/a
+u2 write /a/a/a
+u83 read /a/c
+u24 write /a/a
+u28 read /c/b/c
+u101 write /a/a
+u67 read /b/b
+u10 write /b/c/a
+u102 read /b/a/a
+u84 write /c/b/b
+u78 read /b/a/c
+u4 write /a/c
+u11 read /a/a/a
+u42 write /c/b
+u107 read /b/b
+u5 write /a/a
+u67 read /b/c
+u15 write /c
+u59 read /b/c
+u60 read /a/c
+u88 read /c
+u99 write /c
+u54 write /c/a/c
+u39 write /b/b/a
+u8 write /a/c/c
+u36 write /b/b/c
+u101 read /a/b
+u45 read /a
+u84 write /a/b
+u46 read /a/b/b
+u12 write /a
+u42 write /c/b
+u92 write /a/c
+u63 read /a
+u45 read /b
+u57 write /a
+u40 write /a/a/b
+u50 write /b/c/a
+u25 write /a
+u114 read /c/a/c
+u2 write /c/c/a
+u92 read /a
+u20 write /c
+u48 read /c
+u112 read /c/b
+u46 read /c/c
+u70 write /c/a/c
+u75 read /c/c
+u12 write /b/b/c
+u104 read /b/b/c
+u28 write /a/a
+u72 write /b
+u104 write /b/a
+u86 write /c/a
+u26 read /b/c/b
+u62 write /a/c
+u68 write /b/b
+u112 read /a
+u51 read /c/c/b
+u99 write /c/a
+u64 read /b/c
+u68 write /b/b
+u109 read /a
+u101 read /c/a
+u42 read /a/b/b
+u63 read /c/b/a
+u38 write /a/b
+u7 write /c
+u119 write /c/b/b
+u95 write /b/a
+u20 read /c
+u104 read /c/c
+u5 read /c/a/b
+u23 write /b/a
+u113 read /b/b/b
+u117 read /a/a/b
+u58 read /c
+u113 write /b
+u19 write /a
+u25 read /c/c
+u50 write /a/b/a
+u98 read /b
+u38 write /a
+u43 write /b/a/b
+u0 read /c
+u22 write /a/c/b
+u30 read /c/a/b
+u63 write /b/b/c
+u6 write /b
+u15 read /a/a
+u59 read /a
+u43 read /b
+u30 read /c/c
+u44 write /b/b
+u24 write /c/b
+u19 write /a/c
+u40 read /a/a/a
+u3 read /a
+u24 write /c
+u61 read /b/c
+u24 read /c
+u42 write /b/c/b
+u34 write /b
+u0 read /c/c
+u6 read /b
+u62 write /c
+u83 write /a
+u76 write /a/b/c
+u111 read /c/c
+u74 write /c/b/c
+u50 write /a
+u22 write /b
+u48 read /b
+u5 write /c/a/a
+u100 read /a/b
+u1 read /b
+u19 write /a/b/b
+u65 read /c
+u27 write /c/c/c
+u97 write /a/b
+u29 write /a
+u18 read /a/c
+u16 read /a/b
+u103 write /b
+u105 read /c/b/b
+u5 read /c/b
+u78 read /a
+u48 write /c/b
+u114 write /a/c
+u85 read /c
+u105 write /c/c
+u116 read /c/b/b
+u96 read /c/b
+u107 read /b/c
+u53 read /c/a
+u96 write /c/b/b
+u46 write /a/a
+u102 write /a
+u78 write /b/a/c
+u64 read /c
+u108 read /b
+u83 write /c/a
+u28 read /b
+u16 write /b/c/c
+u52 read /b/b/b
+u48 read /a/c
+u82 write /c/a/c
+u80 read /c
+u92 read /b
+u49 read /b/b
+u15 write /a/a/a
+u47 read /a/b/a
+u26 read /c
+u87 write /a/a
+u74 write /c/a/b
+u39 read /c/c/a
+u27 read /c
+u69 write /c
+u29 write /a/c/c
+u28 read /a/c/a
+u68 write /a/b
+u93 write /a/c/c
+u21 read /a
+u110 read /b
+u41 read /c/a/a
+u69 read /c
+u10 write /c
+u83 read /b
+u12 read /b/a/a
+u35 read /b
+u86 write /c
+u16 write /c/a
+u51 write /a/a/a
+u23 write /c/b/c
+u66 read /a/b/a
+u100 write /a/a/c
+u46 write /b/c/b
+u16 read /a
+u67 write /a/b
+u104 read /a
+u48 read /a/a
+u16 write /c
+u7 write /b/b/b
+u44 write /b
+u42 write /b/c/b
+u34 read /c/b
+u61 write /a/a/c
+u113 read /a
+u10 read /c
+u91 read /a
+u45 write /b/b/c
+u98 write /c/a
+u11 read /a/c/b
+u6 write /c/a
+u104 read /a
+u72 read /b/a/b
+u8 write /c
+u55 read /b
+u54 read /c/c
+u11 write /b/c/b
+u67 read /b/b
+u94 read /b/c/a
+u117 read /a
+u67 write /b/b
+u98 read /c/c
+u65 read /b/b/a
+u70 read /c/b
+u41 read /c/b/a
+u3 read /a
+u38 write /b
+u76 read /c/c
+u43 write /b
+u105 read /c/b/b
+u86 write /b
+u41 read /a/b
+u107 read /a
+u113 read /a
+u39 read /a/b
+u28 read /b/b/a
+u43 write /b/c
+u91 read /a/a
+u106 read /b
+u93 read /c/b/a
+u73 write /c/c/b
+u44 write /c/c
+u28 read /c/b
+u74 write /a/b
+u112 write /c/a
+u72 write /b/c
+u35 write /b/a
+u5 write /b/a
+u0 read /b/b
+u50 write /c/c
+u2 read /b/c/b
+u7 read /a/a
+u89 read /c/a/b
+u23 read /b/a/a
+u112 read /a/c/a
+u112 read /c/a/b
+u23 write /b/b/b
+u42 read /a/a/c
+u61 write /b
+u24 read /a
+u97 write /b/a/b
+u95 write /b
+u92 write /b/b/a
+u4 read /c/b/c
+u32 read /a/b/b
+u32 read /b/b
+u13 write /a/a
+u103 read /b
+u107 write /b/c
+u64 read /b/a/a
+u17 read /b
+u115 read /a
+u3 read /c/c/a
+u92 read /a/a
+u83 read /b/b/a
+u42 read /b
+u48 write /b
+u72 write /c
+u69 write /b
+u22 read /b/b
+u9 read /c/c/c
+u6 write /c/c/b
+u91 write /c/b
+u1 read /a/b/b
+u45 read /b/c/c
+u59 write /a/b/c
+u84 write /a
+u8 read /a
+u88 write /b/c
+u110 read /b
+u75 write /a
+u115 read /b
+u31 read /b/c
+u118 read /c/a
+u76 write /b/c
+u89 write /b
+u40 write /a
+u84 write /a
+u1 read /b/a
+u41 read /b/c/b
+u101 write /c/c
+u86 write /b/b
+u10 read /c
+u77 read /c/c
+u51 write /c/c/a
+u89 write /a
+u116 read /c/b
+u50 write /c/a/c
+u61 read /a
+u49 read /b
+u105 write /c
+u80 read /c/b
+u72 write /b/c/a
+u111 read /b/b
+u94 read /a/b/c
+u39 read /a
+u107 read /a/b/a
+u15 read /c/a
+u74 write /b
+u52 read /b
+u62 read /a/c/a
+u0 write /a
+u32 write /b/a
+u22 read /a/a
+u118 write /a/c/a
+u8 read /b
+u31 write /a/a
+u8 write /c/c/b
+u59 write /c/c/c
+u92 read /b/c
+u90 write /b/b/b
+u68 read /c/c
+u87 read /a/a
+u105 write /a
+u37 read /a
+u7 read /b/b/a
+u38 read /a/c/c
+u116 read /b/c/b
+u110 read /c/a/c
+u73 read /b/c/a
+u1 read /c/c
+u89 write /c/b
+u103 read /b/a/a
+u63 read /b
+u47 write /b/c
+u15 read /c
+u113 write /c/b/b
+u102 read /a
+u106 read /a/b/c
+u63 read /b/b/c
+u38 write /b
+u49 read /c/b/a
+u102 read /b/c
+u57 read /a/c/a
+u20 read /a/c
+u84 write /c
+u104 read /b
+u104 read /a
+u96 write /b
+u42 read /b

@@ -1,0 +1,13 @@
+5
+dep f h
+opt f e
+dep f h
+opt c a
+dep e c
+6
+a
+h
+c
+c e a
+c f
+f a

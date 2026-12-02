@@ -1,0 +1,15 @@
+9
+parent ann bob
+parent ann cat
+parent bob dan
+parent eve dan
+male bob
+female ann
+female cat
+married cat fred
+male fred
+4
+sibling bob
+uncle dan
+aunt dan
+grandparent dan

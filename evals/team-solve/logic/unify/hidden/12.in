@@ -1,0 +1,7 @@
+6
+Y = X
+g(0) = b
+Y = b
+0 = h(g(X),Z)
+0 = f(Y,h(f(Y,Y),h(Z)))
+g(f(f(W,Z),h(W,X))) = X

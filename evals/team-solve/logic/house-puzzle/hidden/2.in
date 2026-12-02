@@ -1,0 +1,6 @@
+3 3
+color red green blue
+pet cat dog fish
+drink tea milk water
+1
+diff color=red pet=cat

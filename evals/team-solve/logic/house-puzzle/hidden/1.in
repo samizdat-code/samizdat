@@ -1,0 +1,11 @@
+3 1
+color red green blue
+8
+diff color=red color=green
+diff color=green color=red
+before color=blue color=green
+diff color=red color=blue
+at color=green 3
+diff color=blue color=red
+at color=green 3
+at color=red 1

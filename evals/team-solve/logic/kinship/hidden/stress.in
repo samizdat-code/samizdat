@@ -1,0 +1,530 @@
+228
+female p0
+male p1
+male p2
+female p3
+male p5
+male p6
+female p7
+female p8
+male p9
+male p10
+female p11
+female p12
+male p13
+male p14
+male p15
+female p16
+male p17
+male p18
+male p19
+male p20
+male p21
+female p22
+female p23
+female p24
+male p25
+male p26
+female p27
+female p28
+female p29
+female p30
+female p31
+female p32
+female p33
+female p34
+female p35
+female p36
+female p37
+male p39
+male p40
+male p42
+male p43
+female p44
+female p45
+male p46
+male p47
+male p48
+male p49
+female p50
+male p51
+female p52
+male p53
+male p54
+female p55
+female p56
+male p57
+female p58
+female p60
+male p61
+male p62
+female p63
+male p64
+female p65
+female p66
+male p67
+female p68
+female p69
+male p70
+male p73
+female p74
+female p75
+male p76
+male p78
+female p79
+female p80
+female p81
+female p82
+male p84
+female p85
+female p86
+male p87
+female p88
+female p89
+parent p3 p22
+parent p11 p23
+parent p6 p23
+parent p0 p24
+parent p20 p24
+parent p13 p25
+parent p6 p25
+parent p2 p26
+parent p3 p26
+parent p19 p27
+parent p8 p28
+parent p20 p28
+parent p2 p29
+parent p17 p29
+parent p15 p30
+parent p3 p30
+parent p15 p31
+parent p10 p31
+parent p12 p32
+parent p15 p32
+parent p20 p33
+parent p12 p33
+parent p4 p34
+parent p17 p34
+parent p7 p35
+parent p15 p36
+parent p4 p37
+parent p8 p38
+parent p8 p39
+parent p3 p39
+parent p13 p40
+parent p5 p41
+parent p17 p41
+parent p16 p42
+parent p15 p42
+parent p12 p43
+parent p7 p43
+parent p35 p44
+parent p41 p45
+parent p42 p45
+parent p41 p46
+parent p34 p46
+parent p41 p47
+parent p35 p47
+parent p33 p48
+parent p37 p48
+parent p41 p49
+parent p33 p50
+parent p22 p50
+parent p36 p51
+parent p37 p51
+parent p27 p52
+parent p25 p52
+parent p22 p53
+parent p25 p53
+parent p29 p54
+parent p37 p54
+parent p27 p55
+parent p32 p55
+parent p22 p56
+parent p32 p56
+parent p25 p57
+parent p43 p57
+parent p26 p58
+parent p42 p58
+parent p38 p59
+parent p39 p60
+parent p27 p60
+parent p32 p61
+parent p30 p61
+parent p43 p62
+parent p26 p62
+parent p22 p63
+parent p33 p64
+parent p23 p64
+parent p32 p65
+parent p22 p65
+parent p44 p66
+parent p56 p66
+parent p45 p67
+parent p46 p67
+parent p64 p68
+parent p47 p69
+parent p62 p70
+parent p62 p71
+parent p53 p71
+parent p54 p72
+parent p62 p72
+parent p64 p73
+parent p49 p73
+parent p54 p74
+parent p55 p74
+parent p53 p75
+parent p61 p76
+parent p48 p76
+parent p63 p77
+parent p60 p77
+parent p53 p78
+parent p56 p78
+parent p51 p79
+parent p50 p80
+parent p59 p80
+parent p64 p81
+parent p50 p82
+parent p60 p82
+parent p60 p83
+parent p45 p83
+parent p45 p84
+parent p53 p84
+parent p44 p85
+parent p54 p85
+parent p50 p86
+parent p59 p86
+parent p62 p87
+parent p49 p87
+parent p74 p88
+parent p75 p88
+parent p78 p89
+married p18 p14
+married p12 p14
+married p18 p11
+married p15 p6
+married p5 p2
+married p2 p14
+married p10 p7
+married p26 p25
+married p41 p35
+married p43 p37
+married p42 p35
+married p27 p23
+married p23 p31
+married p32 p38
+married p62 p64
+married p63 p50
+married p58 p46
+married p58 p55
+married p47 p48
+married p53 p58
+married p52 p54
+married p84 p69
+married p75 p83
+married p79 p73
+married p79 p86
+married p66 p76
+married p84 p67
+married p83 p79
+300
+cousin p44
+full-sibling p64
+full-sibling p41
+full-sibling p1
+ancestor p0
+sibling p77
+half-sibling p81
+uncle p67
+cousin p69
+aunt p61
+aunt p79
+uncle p59
+cousin p22
+ancestor p29
+half-sibling p22
+half-sibling p24
+in-law p75
+grandparent p14
+cousin p26
+grandparent p74
+ancestor p29
+ancestor p89
+in-law p7
+uncle p11
+uncle p30
+uncle p22
+half-sibling p53
+cousin p68
+uncle p37
+half-sibling p38
+in-law p2
+grandparent p50
+sibling p70
+full-sibling p8
+sibling p32
+cousin p12
+full-sibling p4
+grandparent p44
+half-sibling p43
+uncle p21
+cousin p86
+aunt p40
+aunt p79
+cousin p16
+aunt p19
+half-sibling p54
+aunt p57
+grandparent p31
+in-law p9
+cousin p83
+full-sibling p65
+in-law p65
+in-law p15
+grandparent p43
+uncle p58
+aunt p20
+sibling p10
+uncle p54
+aunt p50
+ancestor p26
+sibling p19
+uncle p39
+ancestor p10
+cousin p77
+sibling p79
+full-sibling p36
+grandparent p7
+uncle p44
+uncle p77
+aunt p25
+ancestor p40
+sibling p46
+aunt p32
+uncle p52
+cousin p23
+aunt p80
+grandparent p11
+grandparent p77
+cousin p44
+full-sibling p3
+in-law p20
+full-sibling p33
+aunt p3
+ancestor p19
+uncle p56
+full-sibling p77
+in-law p84
+sibling p22
+uncle p34
+full-sibling p82
+grandparent p39
+in-law p66
+full-sibling p6
+uncle p81
+in-law p52
+full-sibling p64
+grandparent p49
+in-law p40
+cousin p69
+in-law p21
+full-sibling p82
+sibling p77
+aunt p14
+aunt p27
+cousin p26
+full-sibling p63
+half-sibling p3
+ancestor p32
+in-law p62
+ancestor p55
+uncle p20
+cousin p37
+uncle p54
+ancestor p80
+half-sibling p44
+cousin p87
+aunt p24
+cousin p18
+aunt p49
+cousin p58
+ancestor p88
+half-sibling p24
+full-sibling p80
+ancestor p74
+in-law p89
+aunt p87
+ancestor p23
+full-sibling p48
+half-sibling p36
+uncle p64
+in-law p47
+sibling p41
+full-sibling p58
+half-sibling p33
+full-sibling p25
+full-sibling p66
+grandparent p10
+sibling p75
+sibling p36
+in-law p65
+ancestor p40
+half-sibling p64
+ancestor p80
+full-sibling p21
+aunt p11
+cousin p64
+full-sibling p83
+aunt p42
+full-sibling p46
+half-sibling p41
+full-sibling p53
+half-sibling p17
+ancestor p85
+aunt p66
+half-sibling p23
+grandparent p60
+sibling p8
+cousin p78
+half-sibling p1
+in-law p33
+in-law p28
+grandparent p54
+ancestor p68
+cousin p37
+in-law p13
+aunt p81
+in-law p82
+sibling p33
+ancestor p49
+cousin p58
+cousin p1
+uncle p46
+in-law p12
+sibling p61
+aunt p23
+uncle p7
+full-sibling p2
+cousin p34
+half-sibling p11
+cousin p45
+aunt p84
+uncle p40
+in-law p81
+grandparent p7
+in-law p57
+ancestor p48
+grandparent p27
+cousin p42
+aunt p12
+full-sibling p38
+ancestor p49
+half-sibling p49
+ancestor p64
+full-sibling p36
+ancestor p37
+half-sibling p60
+ancestor p20
+in-law p9
+half-sibling p39
+aunt p53
+aunt p19
+half-sibling p68
+grandparent p37
+ancestor p26
+in-law p25
+grandparent p71
+aunt p43
+cousin p80
+full-sibling p60
+cousin p2
+cousin p61
+full-sibling p76
+half-sibling p76
+half-sibling p39
+half-sibling p48
+aunt p17
+grandparent p22
+aunt p46
+half-sibling p0
+ancestor p77
+grandparent p76
+cousin p41
+half-sibling p81
+cousin p59
+aunt p20
+uncle p33
+in-law p5
+sibling p84
+half-sibling p10
+grandparent p69
+ancestor p3
+ancestor p22
+full-sibling p81
+cousin p22
+grandparent p14
+cousin p67
+grandparent p43
+sibling p59
+uncle p7
+ancestor p82
+half-sibling p50
+full-sibling p25
+grandparent p40
+sibling p89
+aunt p67
+in-law p57
+sibling p61
+ancestor p74
+ancestor p15
+uncle p57
+sibling p69
+ancestor p82
+uncle p17
+ancestor p48
+aunt p88
+half-sibling p17
+full-sibling p30
+uncle p44
+half-sibling p30
+half-sibling p61
+cousin p68
+ancestor p86
+sibling p44
+cousin p60
+cousin p43
+cousin p76
+ancestor p29
+sibling p15
+ancestor p14
+uncle p12
+full-sibling p48
+ancestor p64
+full-sibling p6
+half-sibling p86
+in-law p80
+in-law p55
+grandparent p38
+ancestor p7
+grandparent p39
+full-sibling p77
+sibling p46
+grandparent p76
+cousin p3
+full-sibling p56
+full-sibling p22
+sibling p44
+cousin p72
+sibling p49
+aunt p69
+half-sibling p51
+ancestor p8
+cousin p86
+sibling p54
+aunt p36
+aunt p34
+in-law p26
+uncle p8
+grandparent p52
+cousin p50
+in-law p88

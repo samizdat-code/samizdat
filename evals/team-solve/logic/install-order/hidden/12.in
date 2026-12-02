@@ -1,0 +1,17 @@
+9
+opt c f
+dep c f
+dep f h
+dep c f
+dep a c
+dep c h
+opt b h
+dep b c
+opt b c
+6
+b
+a f b
+a c b
+h f
+a
+b h

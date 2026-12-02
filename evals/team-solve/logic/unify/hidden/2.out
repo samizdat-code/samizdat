@@ -1,0 +1,6 @@
+YES W=W
+YES Y=Y
+FAIL
+YES X=X Y=g(f(X,f(X,Z))) Z=Z
+FAIL
+FAIL

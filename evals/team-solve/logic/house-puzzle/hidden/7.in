@@ -1,0 +1,6 @@
+2 2
+color red green
+pet cat dog
+2
+before pet=cat pet=dog
+left color=red color=green

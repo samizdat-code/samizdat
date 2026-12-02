@@ -1,0 +1,7 @@
+6
+g(f(g(X),h(Z))) = X
+Z = Y
+a = Z
+a = b
+f(X,W) = h(f(h(W,Z),f(Z,Y)),h(a,f(Y,Y)))
+g(a) = f(f(g(Z),g(Y)),W)

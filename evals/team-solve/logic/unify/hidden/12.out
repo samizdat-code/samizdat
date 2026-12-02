@@ -1,0 +1,6 @@
+YES X=X Y=X
+FAIL
+YES Y=b
+FAIL
+FAIL
+FAIL

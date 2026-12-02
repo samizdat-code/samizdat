@@ -1,0 +1,12 @@
+6
+member ann staff
+inherit staff guest
+allow role:guest read /docs/*
+allow role:staff write /docs/*
+deny user:ann write /docs/secret
+allow role:staff read /admin
+4
+ann read /docs/a
+ann write /docs/a
+ann write /docs/secret
+ann read /admin

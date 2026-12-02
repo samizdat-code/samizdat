@@ -1,0 +1,9 @@
+4 3
+color red green blue white
+pet cat dog fish bird
+drink tea milk water juice
+4
+diff pet=fish drink=water
+diff drink=juice color=red
+before drink=water color=red
+at pet=bird 2

@@ -1,0 +1,7 @@
+6
+W = Y
+h(g(W)) = f(h(f(Y,Z)),h(Y,h(W)))
+0 = g(W)
+h(X,f(a,1)) = W
+f(g(Z),X) = g(h(f(Y,Z),a))
+g(X) = f(g(a),g(g(W)))

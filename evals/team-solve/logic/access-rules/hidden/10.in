@@ -1,0 +1,22 @@
+12
+allow user:u0 * /c/a/b
+allow user:u2 read /a/b
+deny role:r3 read /a
+allow role:r0 * /c/a/a
+allow role:r2 * /c/c/b
+allow role:r0 * /*
+member u2 r2
+allow role:r2 write /b
+allow user:u1 write /c/*
+allow role:r0 read /b/c
+allow role:r1 read /b/*
+allow role:r0 * /a
+8
+u0 write /c
+u1 read /c/b
+u2 write /a/c
+u2 write /c/a
+u2 write /a/a/a
+u2 write /c
+u2 read /c/c
+u1 read /a
