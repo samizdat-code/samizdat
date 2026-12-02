@@ -12,13 +12,15 @@
 #             the first plan, and the first turn's prompt tokens.
 # The arm is in the recording's file name (wt-<task>-<arm>-<k>.sqlite3).
 set -euo pipefail
+# doltlite reads both a DoltLite store and a stock SQLite file; sqlite3 only the latter
+SQL="$(command -v doltlite || command -v sqlite3)"
 DIR="${1:-${TMPDIR:-/tmp}/arena-recordings}"
 ls "$DIR"/*.sqlite3 >/dev/null 2>&1 || { echo "no recordings under $DIR" >&2; exit 1; }
 
 for db in "$DIR"/*.sqlite3; do
   nm=$(basename "$db" .sqlite3)
   echo "=== $nm"
-  sqlite3 -header -column "$db" "
+  "$SQL" -header -column "$db" "
     SELECT status, max_turns,
            (SELECT count(*) FROM turns) AS turns,
            (SELECT count(*) FROM turns WHERE tool_name IN ('__no_call__','__parse_error__')) AS nocall_parse,
@@ -26,7 +28,7 @@ for db in "$DIR"/*.sqlite3; do
              WHERE prompt_tokens > 0 AND cache_hit_tokens IS NOT NULL) AS hit_rate
       FROM runs;"
   echo "--- force"
-  sqlite3 -header -column "$db" "
+  "$SQL" -header -column "$db" "
     WITH f AS (SELECT branch_id, turn, forced_tool, forced_via, tool_name, category,
                       cache_hit_tokens*1.0/prompt_tokens AS hit
                  FROM turns WHERE forced_tool IS NOT NULL),
@@ -39,9 +41,9 @@ for db in "$DIR"/*.sqlite3; do
       FROM f LEFT JOIN n ON n.branch_id = f.branch_id AND n.turn = f.turn
      GROUP BY via;"
   echo "--- orient"
-  sqlite3 -header -column "$db" "
+  "$SQL" -header -column "$db" "
     SELECT substr(data,1,120) AS orient_note FROM events WHERE kind = 'orient-inject';"
-  sqlite3 -header -column "$db" "
+  "$SQL" -header -column "$db" "
     WITH firstact AS (
       SELECT branch_id, min(turn) AS first_act FROM turns
        WHERE tool_name IN ('write_file','edit_file','patch','plan','done','give_up') GROUP BY branch_id),

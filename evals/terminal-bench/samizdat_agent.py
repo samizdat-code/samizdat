@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import shlex
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -179,9 +180,16 @@ class SamizdatAgent(BaseInstalledAgent):
             raise RuntimeError(f"no earlier trial of {task} under {self.seed_job}")
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "samizdat.sqlite3"
-            src, dst = sqlite3.connect(found[-1]), sqlite3.connect(copy)
-            src.backup(dst)
-            src.close(); dst.close()
+            with open(found[-1], "rb") as f:
+                stock = f.read(16) == b"SQLite format 3\x00"
+            if stock:
+                # backup() folds a live -wal into the copy
+                src, dst = sqlite3.connect(found[-1]), sqlite3.connect(copy)
+                src.backup(dst)
+                src.close(); dst.close()
+            else:
+                # a DoltLite store is one file with no journal beside it
+                shutil.copyfile(found[-1], copy)
             await environment.upload_file(copy, f"{root}/.samizdat/samizdat.sqlite3")
 
     def _cleanup_command(self, git_was_ours):
