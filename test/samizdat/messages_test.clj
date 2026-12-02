@@ -27,6 +27,7 @@
             [samizdat.agent.hydration :as hydration]
             [samizdat.llm.message :as llm-message]
             [samizdat.agent.tools :as tools]
+            [doltera.lite :as lite]
             [samizdat.store.db :as db]
             [samizdat.store.messages :as messages]))
 
@@ -78,7 +79,7 @@
   ;; Under DoltLite a TEXT-keyed table's rowid is a hash of the key, so
   ;; `rowid` stopped meaning insertion order and broke created_at ties at
   ;; random. The tie now goes to `seq`.
-  (doseq [engine [:sqlite :doltlite]]
+  (doseq [engine (cond-> [:sqlite] (lite/available?) (conj :doltlite))]
     (testing (name engine)
       (let [c (db/open! ":memory:" {:engine engine})]
         (try
