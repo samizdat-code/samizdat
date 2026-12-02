@@ -71,12 +71,12 @@
         ;; runs unmodified on jolt. samizdat.logic parses Prolog syntax into
         ;; it and refuses its Clojure-calling predicates, which eval.
         ;; EPL-2.0, used as a dependency like core.logic.
-        ;; samizdat-code's fork: v0.4.2 plus the first-body-goal index fix
-        ;; (recursion over a compound term failed at depth 2)
+        ;; samizdat-code's fork: v0.4.2 plus fixes to recursion and
+        ;; if-then-else, and the occurs check and other controls logic.clj binds
         bobschrag/clolog
         {:git/url "git@github.com:samizdat-code/clolog.git"
-         :git/tag "v0.4.2-samizdat.1"
-         :git/sha "a0b83f8599f06df5a791f19aa4491b037791fd0c"}
+         :git/tag "v0.4.2-samizdat.2"
+         :git/sha "688f01dfb9bfea04155516e58db2228ac40db67f"}
 
         ;; durable sessions: jdbc.core over the system libsqlite3 via jolt.ffi
         ;; — the :sqlite engine, and the fallback when libdoltlite is absent

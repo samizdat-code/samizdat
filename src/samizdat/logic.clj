@@ -350,9 +350,10 @@
   "findall(T, G, L). clolog evaluates a Clojure form only when every ?var in
   it is bound, and a findall's own variables are unbound by design — so they
   go in renamed (%X), and `findall` renames them back before the nested
-  query. A variable the rest of the clause shares stays a ?var and is
-  substituted as usual, which means it must be bound by the time the findall
-  runs."
+  query. A variable the rest of the clause shares stays a ?var: bound, it is
+  substituted as usual; unbound, it reaches `findall` as a fresh ?var of the
+  nested query (clolog/*eval-non-ground*), so the findall leaves it unbound,
+  as Prolog's does."
   [[_ _ [t g l] :as node] clause-ast]
   (let [outer-vars (vars-outside clause-ast node)
         local (into #{"_"} (remove outer-vars (into (vars-in t) (vars-in g))))]
@@ -384,9 +385,11 @@
            (and (= name ",") (= 2 arity)) (list 'and (g a) (g b))
            (and (= name ";") (= 2 arity))
            (if (and (= :cmp (first a)) (= "->" (second a)))
-             (let [[c t] (nth a 2)] (list 'if (g c) (g t) (g b)))
+             ;; Prolog's -> commits to the condition's first solution;
+             ;; clolog's if would retry it, so the condition goes in first
+             (let [[c t] (nth a 2)] (list 'if (list 'first (g c)) (g t) (g b)))
              (list 'or (g a) (g b)))
-           (and (= name "->") (= 2 arity)) (list 'if (g a) (g b) '(false))
+           (and (= name "->") (= 2 arity)) (list 'if (list 'first (g a)) (g b) '(false))
            (and (= name "\\+") (= 1 arity)) (list 'not (g a))
            (and (= name "=") (= 2 arity)) (list 'same (d a) (d b))
            (and (= name "\\=") (= 2 arity)) (list 'different (d a) (d b))
@@ -494,6 +497,8 @@
              "//" (quot (long x) (long y))
              "mod" (mod (long x) (long y))
              "min" (min x y) "max" (max x y)))
+         (seq? e) (throw (ex-info "prolog type not-a-number"
+                                  {:logic/error :type :reason :not-a-number :token (render e)}))
          :else (num-of e))))))
 
 (defn arith-compare [op a b]
@@ -502,8 +507,14 @@
       "<" (< x y) ">" (> x y) "=<" (<= x y) ">=" (>= x y)
       "=:=" (== x y) "=\\=" (not (== x y)))))
 
+(defn- i?var?
+  "An unbound variable from below the answer's level: clolog's I?var record,
+  which it does not export. (str of the type is \"class clolog.core.I?var\".)"
+  [x]
+  (str/ends-with? (str (type x)) "clolog.core.I?var"))
+
 (defn- i?var->? [x]
-  (if (= "clolog.core.I?var" (str (type x))) (symbol "?_") x))
+  (if (i?var? x) (symbol "?_") x))
 
 (defn identical-terms? [a b] (= a b))
 
@@ -537,7 +548,7 @@
     (string? x) (pr-str x)
     (ratio? x) (str (double x))
     (number? x) (str x)
-    (= "clolog.core.I?var" (str (type x))) "_"
+    (i?var? x) "_"
     (symbol? x) (if (str/starts-with? (name x) "?") "_" (quote-atom (name x)))
     (and (seq? x) (= list-functor (first x)) (= 3 (count x)))
     (loop [items [(render (second x))] tail (nth x 2)]
@@ -561,14 +572,20 @@
    memberchk(X, L) :- once(member(X, L)).
    append([], L, L).
    append([H|T], L, [H|R]) :- append(T, L, R).
-   length([], 0).
-   length([_|T], N) :- length(T, M), N is M + 1.
+   length(L, N) :- ( var(N) -> length_count(L, 0, N) ; length_make(N, L) ).
+   length_count([], N, N).
+   length_count([_|T], A, N) :- A1 is A + 1, length_count(T, A1, N).
+   length_make(0, []).
+   length_make(N, [_|T]) :- N > 0, M is N - 1, length_make(M, T).
    reverse(L, R) :- reverse_(L, [], R).
    reverse_([], A, A).
    reverse_([H|T], A, R) :- reverse_(T, [H|A], R).
-   nth0(0, [X|_], X).
-   nth0(N, [_|T], X) :- N > 0, M is N - 1, nth0(M, T, X).
-   nth1(N, L, X) :- M is N - 1, nth0(M, L, X).
+   nth0(N, L, X) :- ( var(N) -> nth0_find(L, X, 0, N) ; nth0_at(N, L, X) ).
+   nth0_at(0, [X|_], X).
+   nth0_at(N, [_|T], X) :- N > 0, M is N - 1, nth0_at(M, T, X).
+   nth0_find([X|_], X, I, I).
+   nth0_find([_|T], X, I, N) :- I1 is I + 1, nth0_find(T, X, I1, N).
+   nth1(N, L, X) :- ( var(N) -> nth0(M, L, X), N is M + 1 ; M is N - 1, nth0(M, L, X) ).
    last([X], X).
    last([_|T], X) :- last(T, X).
    select(X, [X|T], T).
@@ -588,11 +605,24 @@
 
 (defn- run-query
   "Answers to `goals`, in a knowledge base of its own. With a `trace` writer,
-  clolog's leash trace is printed to it."
-  [clauses goals vars limit trace]
+  clolog's leash trace is printed to it. `step-check`, when given, runs
+  before every search step and ends the search by throwing.
+
+  Unification has the occurs check, so X = f(X) fails rather than building
+  a cyclic term. Compiled forms see unbound variables (as ?name@index
+  symbols), which is what lets ==/2 compare them, findall/3 leave them
+  unbound, and arithmetic on one report it rather than fail."
+  [clauses goals vars limit trace & [step-check]]
   (binding [clolog/*assertions* (atom {})
             clolog/*predicate-transforms* (atom {})
-            clolog/*leash* (some? trace)]
+            clolog/*leash* (some? trace)
+            clolog/*occurs-check* true
+            ;; every answer, in order, as Prolog gives them: clolog by
+            ;; default drops one a more general answer subsumes
+            clolog/*discard-subsumed-answers* false
+            clolog/*discard-equivalent-answers* false
+            clolog/*eval-non-ground* true
+            clolog/*step-check* step-check]
     (clolog/initialize-prolog)
     ;; initialize-prolog installs transforms, two of which (lisp, lispp)
     ;; expand to eval. Programs here compile their own control forms and use
@@ -627,11 +657,16 @@
   0.8.32 re-pushes with-out-str's *out* frame when a preempted fiber resumes
   inside one (jolt-lang/jolt#2051), and the leash's cl-format prints through a
   pr-str, so a trace made on a fiber lost every line after the first
-  preemption. The writer, not a cancel, ends a runaway run."
+  preemption. The deadline, checked by the writer and on every search step,
+  ends a runaway run, not a cancel."
   [clauses goals vars limit timeout-ms cap]
   (let [sb (StringBuilder.)
-        w (trace-writer sb cap (+ (System/currentTimeMillis) timeout-ms))
-        run (future (try (run-query clauses goals vars limit w)
+        deadline (+ (System/currentTimeMillis) timeout-ms)
+        w (trace-writer sb cap deadline)
+        ;; and on every search step, so a search that stops writing stops too
+        past-deadline #(when (> (System/currentTimeMillis) deadline)
+                         (throw (ex-info "trace stopped" {::trace-stop true})))
+        run (future (try (run-query clauses goals vars limit w past-deadline)
                          (catch clojure.lang.ExceptionInfo e
                            (when-not (::trace-stop (ex-data e)) (throw e)))))
         done? (not= ::late (deref run (+ timeout-ms 1000) ::late))

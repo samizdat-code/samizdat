@@ -67,7 +67,7 @@
     (is (= :yes (:status (solve "" "3 < 4, 4 >= 4, 2 =< 3, 5 > 1, 2 =:= 1 + 1, 2 =\\= 3"))))
     (is (= :no (:status (solve "" "4 < 3")))))
   (testing "arithmetic over an unbound variable fails rather than erroring"
-    (is (= :no (:status (solve "" "X is Y + 1")))))
+    (is (= :error (:status (solve "" "X is Y + 1")))))
   (testing "lists, [H|T], and the list prelude"
     (is (= ["[b,c]"] (values (solve "" "[a|T] = [a,b,c]") "T")))
     (is (= ["3"] (values (solve "" "length([a,b,c], N)") "N")))
@@ -161,7 +161,9 @@
       (fib/set-preempt-ticks! 1000)
       (let [r (solve program "ancestor(p0, p30)" :explain? true :trace-chars 200000)]
         (is (= :yes (:status r)))
-        (is (= 30 (count (re-seq #"Succeeded `parent`/2" (:trace r)))))
+        ;; the proof's 30, and the one the search for a second answer
+        ;; makes when it retries ancestor(p29, p30) by its second clause
+        (is (= 31 (count (re-seq #"Succeeded `parent`/2" (:trace r)))))
         (is (not (str/includes? (:trace r) "truncated"))))
       (finally (fib/set-preempt-ticks! nil)))))
 
@@ -178,3 +180,77 @@
   (is (= :no (:status (solve "" "secret(1)"))))
   (testing "and clolog's global one is untouched"
     (is (empty? (get @clolog/*assertions* 'secret)))))
+
+(deftest explain-stops-at-the-deadline-without-the-writer
+  ;; The trace writer ends a run by throwing when it is written to past the
+  ;; deadline. A search that stopped writing would never see that, so the
+  ;; deadline is also checked on every search step.
+  (let [writes (atom 0)]
+    (with-redefs-fn {#'logic/trace-writer
+                     (fn [_sb _cap _deadline]
+                       (proxy [java.io.Writer] []
+                         (write ([_] (swap! writes inc)) ([_ _ _] (swap! writes inc)))
+                         (flush []) (close [])))}
+      (fn []
+        (let [r (solve "loop(X) :- loop(X)." "loop(a)" :timeout-ms 300 :explain? true)]
+          (is (= :timeout (:status r)))
+          (Thread/sleep 1500)
+          (let [n @writes]
+            (Thread/sleep 500)
+            (is (= n @writes) "the trace run has stopped")))))))
+
+(deftest unification-has-the-occurs-check
+  (doseq [[q why] [["X = f(X)" "direct"]
+                   ["X = f(Y), Y = g(X)" "through another variable"]
+                   ["X = Y, X = f(Y)" "through an aliased variable"]]]
+    (testing why
+      (is (= :no (:status (solve "" q :timeout-ms 1000))))))
+  (testing "in a clause head too"
+    (is (= :no (:status (solve "p(X, f(X))." "p(Y, Y)" :timeout-ms 1000)))))
+  (is (= ["f(a)"] (values (solve "" "X = f(Y), Y = a") "X"))))
+
+(deftest arithmetic-on-an-unknown-functor-is-a-type-error
+  (let [r (solve "" "X is foo(1)" :timeout-ms 1000)]
+    (is (= :error (:status r)))
+    (is (= :not-a-number (:reason r)))
+    (is (= "foo(1)" (:token r)))))
+
+(deftest arithmetic-on-an-unbound-variable-is-an-error-not-a-failure
+  (let [r (solve "" "X < 3" :timeout-ms 1000)]
+    (is (= :error (:status r)))
+    (is (= :not-a-number (:reason r)))))
+
+(deftest term-identity-on-unbound-variables
+  (is (= :yes (:status (solve "" "X == X"))))
+  (is (= :no (:status (solve "" "X == Y"))))
+  (is (= :yes (:status (solve "" "X \\== Y"))))
+  (is (= :no (:status (solve "" "X \\== X"))))
+  (is (= :yes (:status (solve "" "X = Y, X == Y"))))
+  (is (= :yes (:status (solve "" "f(X, a) == f(X, a)"))))
+  (is (= :no (:status (solve "" "f(X) == f(Y)"))))
+  (is (= :no (:status (solve "" "X == a")))))
+
+(deftest findall-leaves-a-shared-variable-unbound
+  (let [r (solve family "findall(Y, parent(X, Y), L), X = tom")]
+    (is (= :yes (:status r)))
+    (is (= [{"X" "tom" "L" "[bob,ann,joe]"}]
+           (mapv #(select-keys % ["X" "L"]) (:answers r)))))
+  (testing "bound first, it still restricts the goal"
+    (is (= ["[bob]"] (values (solve family "X = tom, findall(Y, parent(X, Y), L)") "L")))))
+
+(deftest list-predicates-with-unbound-indices-and-lengths
+  (is (= ["1"] (values (solve "" "nth0(N, [a,b,c], b)") "N")))
+  (is (= ["2"] (values (solve "" "nth1(N, [a,b,c], b)") "N")))
+  (is (= ["c"] (values (solve "" "nth0(2, [a,b,c], X)") "X")))
+  (let [r (solve "" "length(L, 3)" :timeout-ms 1000)]
+    (is (= :yes (:status r)))
+    (is (= ["[_,_,_]"] (values r "L")))
+    (is (not (:truncated? r)))))
+
+(deftest if-then-else-commits-to-the-condition
+  (is (= ["1"] (values (solve "" "( member(X, [1,2]) -> true ; X = 3 )") "X")))
+  (is (= [{"X" "1" "Y" "2"}] (:answers (solve "" "( true -> X = 1, Y = 2 ; true )"))))
+  (is (= :no (:status (solve "" "( true -> fail ; true )"))))
+  (is (= ["1" "2"] (values (solve "" "( true -> member(X, [1,2]) ; X = 3 )") "X")))
+  (testing "every answer, duplicates included, as Prolog gives them"
+    (is (= ["a" "a"] (values (solve "" "member(X, [a,a])") "X")))))
