@@ -18,6 +18,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # deps.edn names GitHub deps by SSH URL; a runner has no key, so git
+  # fetches them over HTTPS instead.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+  GIT_CONFIG_VALUE_0: "git@github.com:"
+
 jobs:
   metrics:
     name: jolt-metrics

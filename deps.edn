@@ -67,6 +67,17 @@
          :git/tag "v0.3.0"
          :git/sha "7431403c79f7bd05ce1522ae08c5f22157066dd7"}
 
+        ;; the `prolog` tool's engine: a Prolog interpreter in Clojure that
+        ;; runs unmodified on jolt. samizdat.logic parses Prolog syntax into
+        ;; it and refuses its Clojure-calling predicates, which eval.
+        ;; EPL-2.0, used as a dependency like core.logic.
+        ;; samizdat-code's fork: v0.4.2 plus the first-body-goal index fix
+        ;; (recursion over a compound term failed at depth 2)
+        bobschrag/clolog
+        {:git/url "git@github.com:samizdat-code/clolog.git"
+         :git/tag "v0.4.2-samizdat.1"
+         :git/sha "a0b83f8599f06df5a791f19aa4491b037791fd0c"}
+
         ;; durable sessions: jdbc.core over the system libsqlite3 via jolt.ffi
         ;; — the :sqlite engine, and the fallback when libdoltlite is absent
         jolt-lang/db

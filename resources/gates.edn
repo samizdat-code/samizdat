@@ -2516,6 +2516,15 @@
   :provenance ["karamazov-d1pw.4" "autolith bounded diagnosis"]
   :doc "Maximum total probe cost for one diagnosis and the configured verification timeout."}
 
+ :prolog
+ {:value {:max-answers 20 :timeout-ms 3000 :max-timeout-ms 15000
+          :trace-chars 6000 :max-program-chars 200000}
+  :kind :threshold :capability-tunable? false
+  :provenance ["karamazov-vanz" "Prolog over clolog: model-stated facts and rules"]
+  :doc "The prolog tool's bounds: answers shown, the default and largest wall-clock
+  budget for one query (a fiber, killed at the deadline), the derivation trace
+  kept under explain, and the most program text one call may load."}
+
  :inference
  {:value {:max-calls 4 :max-tokens 32768 :max-depth 2 :output-tranche 8192
           :max-slice-chars 16384 :eval-timeout-ms 60000 :cancel-grace-ms 1000}

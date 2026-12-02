@@ -4,7 +4,8 @@
 # and append one row to results.jsonl.
 #
 # Usage: PORT=3991 ./run.sh <arm> <problem> [pass] [model]
-#   arm      loop | team-solve | team-solve-noideate (or any manifest name)
+#   arm      loop | loop-noprolog | team-solve | team-solve-noideate (or any
+#            manifest name)
 #   problem  directory under problems/, or under $PROBLEMS (faults/ for fixtures
 #            that test the supervisor, not the solve rate)
 #   pass     labels the row (default 1)
@@ -34,6 +35,16 @@ if [ "$arm" = team-solve-noideate ]; then
   loop=team-solve
   # A file that exists is not overwritten when the project is seeded.
   sed 's/:ideate? true/:ideate? false/' "$repo/resources/gates.edn" > "$scratch/.samizdat/gates.edn"
+fi
+# The control for the prolog tool: the same loop, with `prolog` in no role's
+# tool set. roles.edn is the project's to own, so the copy here is what binds.
+if [ "$arm" = loop-noprolog ]; then
+  loop=loop
+  sed 's/"prolog" //' "$repo/resources/roles.edn" > "$scratch/.samizdat/roles.edn"
+  # and the catalog does not describe a tool the arm cannot call
+  mkdir -p "$scratch/.samizdat/prompts"
+  awk '/^prolog\(\{/{skip=1; next} skip && /^[a-z_]+\(/{skip=0} !skip' \
+    "$repo/resources/prompts/system-tools.md" > "$scratch/.samizdat/prompts/system-tools.md"
 fi
 printf '{:roles {:default :%s}\n :run {:loop "%s"}}\n' "$model" "$loop" > "$scratch/.samizdat/config.edn"
 # A fixture plants a fault in the project's own workflow before its first run.

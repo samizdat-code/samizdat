@@ -92,6 +92,7 @@
             [samizdat.layers]
             [samizdat.pricing]
             [samizdat.code-index]
+            [samizdat.logic]
             [samizdat.learned]
             [jolt-lsp.syntax]
             [samizdat.inference.budget]

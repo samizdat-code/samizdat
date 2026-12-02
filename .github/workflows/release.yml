@@ -24,6 +24,13 @@ permissions:
 # uploads nothing. Set the JOLT_PIN repository variable to a tag like v0.8.23
 # to pin one during an incident, without a commit.
 
+env:
+  # deps.edn names GitHub deps by SSH URL; a runner has no key, so git
+  # fetches them over HTTPS instead.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+  GIT_CONFIG_VALUE_0: "git@github.com:"
+
 jobs:
   build:
     strategy:

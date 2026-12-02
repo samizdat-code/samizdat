@@ -13,6 +13,11 @@ on:
 # pinned around. The 0.8.6 pin this replaces had fallen behind main, which
 # already needed 0.8.11 (conn-lock, #47; java.net.URI in webfetch).
 env:
+  # deps.edn names GitHub deps by SSH URL; a runner has no key, so git
+  # fetches them over HTTPS instead.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
+  GIT_CONFIG_VALUE_0: "git@github.com:"
   JOLT_VERSION: ""
 
 # Cancel in-progress runs on the same ref when a new commit lands.
