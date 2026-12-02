@@ -19,8 +19,16 @@ gate fired. It stores what it is handed.
 
 ## Model
 
-One SQLite database per project at `<root>/.samizdat/samizdat.sqlite3`,
-root-relative, so a project *is* a directory (RFC-001). `db/open!` creates the
+One database per project at `<root>/.samizdat/samizdat.sqlite3`,
+root-relative, so a project *is* a directory (RFC-001). The engine is
+DoltLite (doltera.lite over libdoltlite: SQLite's SQL on Dolt's versioned
+storage) when it is installed and SQLite (jolt-lang/db) otherwise;
+`:db :engine` / `HARNESS_DB_ENGINE` names one, and a named engine that cannot
+load is a startup error rather than a fallback. Both answer the same row and
+count shapes, so only `samizdat.store.db` knows which is underneath. DoltLite
+opens an existing stock SQLite file on SQLite's B-tree engine, so a project
+from before the switch keeps its history; a file DoltLite creates carries
+version control. `db/open!` creates the
 parent directory; `config/db-location` decides the path (env, existing,
 legacy root file, or the default) and start! logs a legacy file rather than
 moving it.
@@ -78,15 +86,16 @@ Never edit a migration that shipped. Append.
 
 | fn | contract |
 |---|---|
-| `(open! path)` | Connect and migrate. |
-| `(connect path)` / `(close conn)` / `(migrate! conn)` | The pieces. |
+| `(open! path [opts])` | Connect and migrate. `opts` takes `:engine` (`:doltlite`, `:sqlite`, nil for the default). |
+| `(connect path [opts])` / `(close conn)` / `(migrate! conn)` | The pieces. |
+| `(resolve-engine requested)` / `(engine conn)` | Which engine opens / which one a connection runs on. |
 | `(fetch conn q)` / `(fetch-one conn q)` / `(execute! conn q [opts])` | Query. `q` is `[sql & params]`. |
 | `(with-writer & body)` | Serialise writes. SQLite has one writer; this is where that is expressed. |
 | `(with-conn & body)` | Scoped connection. |
 | `(now)` | ISO-8601 timestamp — one definition, so rows sort. |
 | `(schema-version conn)` / `(table-names conn)` | Introspection, for the migration tests. |
 | `(id-collision? e)` | Whether an exception is a UNIQUE collision. **Only** a collision is an id problem; anything else (disk, lock) must surface as itself, or a retry loop reports a disk error as an id collision (`provenance R2-15`). |
-| `(fts5-available? conn)` | Probed explicitly, because whether the loaded libsqlite3 has FTS5 is a different question from whether the CLI does, and the failure mode is a migration that throws at startup. |
+| `(fts5-available? conn)` | Probed explicitly, because whether the loaded libsqlite3 or libdoltlite has FTS5 is a different question from whether the CLI does, and the failure mode is a migration that throws at startup. |
 | `(last-insert-id conn)` / `(change-count conn)` | Post-write. |
 
 ### `samizdat.store.journal`

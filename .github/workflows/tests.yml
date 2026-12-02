@@ -106,6 +106,15 @@ jobs:
             ~/.m2/repository
           key: jolt-deps-v2-${{ hashFiles('deps.edn') }}
 
+      - name: Install DoltLite
+        # The store's default engine. Without it the suite falls back to
+        # SQLite and the DoltLite tests skip, which would hide a regression.
+        run: |
+          curl -fsSL --retry 5 --retry-delay 4 --retry-all-errors \
+            https://github.com/dolthub/doltlite/releases/latest/download/install.sh \
+            -o /tmp/doltlite-install
+          DOLTLITE_INSTALL_DIR="$HOME/.local/bin" bash /tmp/doltlite-install
+
       - name: Fetch dependencies
         run: jolt -P
 
@@ -245,6 +254,15 @@ jobs:
             ~/.jolt/mvnlibs
             ~/.m2/repository
           key: jolt-deps-v2-${{ hashFiles('deps.edn') }}
+
+      - name: Install DoltLite
+        # The store's default engine. Without it the suite falls back to
+        # SQLite and the DoltLite tests skip, which would hide a regression.
+        run: |
+          curl -fsSL --retry 5 --retry-delay 4 --retry-all-errors \
+            https://github.com/dolthub/doltlite/releases/latest/download/install.sh \
+            -o /tmp/doltlite-install
+          DOLTLITE_INSTALL_DIR="$HOME/.local/bin" bash /tmp/doltlite-install
 
       - name: Probes
         # FTS5 through the FFI binding, serialized store access, HTTPS

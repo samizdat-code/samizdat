@@ -885,7 +885,6 @@
     "Count from 1 to 300, one number per line, nothing else."
     "TLS is broken once jolt.nrepl loads. The warm-up in"
     "https survives the nREPL load in the real startup order"
-    "libsqlite3 loaded by the FFI binding has no FTS5"
     "ms behind /slow — server is serialized"
     "ms while /slow was running"
     "no API key in the environment"

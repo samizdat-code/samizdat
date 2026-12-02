@@ -742,7 +742,11 @@
                             7888)}
        ;; :from is carried so start! can say WHERE it opened the db and why
        ;; — a legacy root file in particular is worth one log line.
-       :db       {:path (:path db) :from (:from db)}
+       ;; :engine only when someone names one (HARNESS_DB_ENGINE here, or
+       ;; :db :engine in a file): absent, the store picks — DoltLite when
+       ;; libdoltlite is installed, SQLite otherwise (db/resolve-engine).
+       :db       (cond-> {:path (:path db) :from (:from db)}
+                   (env "HARNESS_DB_ENGINE") (assoc :engine (keyword (env "HARNESS_DB_ENGINE"))))
        :llm      {:provider    provider
                   :base-url    (or (env "HARNESS_BASE_URL") (:base-url defaults))
                   ;; What this endpoint can do, from the preset (see the

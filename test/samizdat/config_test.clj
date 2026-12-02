@@ -38,7 +38,10 @@
   ;; Aligned with the config dirge drives GLM through: the coding endpoint,
   ;; glm-5.3, low temperature. The coding /models listing advertises the base
   ;; models (glm-4.5/4.6), not the coding alias, but chat accepts glm-5.3.
-  (let [cfg (config/load-config {:roles {:default :glm}})
+  ;; Without the machine's own config layer: a ~/.config/samizdat/config.edn
+  ;; that pins a newer :glm :model is a setting, not a broken preset.
+  (let [cfg (with-redefs [layers/config-home (fn [] nil)]
+              (config/load-config {:roles {:default :glm}}))
         {:keys [base-url model temperature]} (:llm cfg)]
     (testing "the provider defaults resolve to dirge's working GLM config"
       ;; Asserted on the LOADED config, which is the claim worth making. It
@@ -321,6 +324,12 @@
           (let [cfg (config/load-config {:run {:root root}})]
             (is (= (str root "/.samizdat/samizdat.sqlite3") (get-in cfg [:db :path])))
             (is (= :project (get-in cfg [:db :from]))))))
+      (testing "the engine is left to the store unless someone names one"
+        (when (nil? (System/getenv "HARNESS_DB_ENGINE"))
+          (is (nil? (get-in (config/load-config {:run {:root root}}) [:db :engine])))))
+      (testing "HARNESS_DB_ENGINE names the engine"
+        (with-redefs [config/env (fn [k] (when (= k "HARNESS_DB_ENGINE") "sqlite"))]
+          (is (= :sqlite (get-in (config/load-config {:run {:root root}}) [:db :engine])))))
       (testing "a :db :path in the config file still wins over the default"
         (spit (java.io.File. (str root "/.samizdat") "config.edn") "{:db {:path \"pinned.sqlite3\"}}")
         (when (nil? (System/getenv "HARNESS_DB"))

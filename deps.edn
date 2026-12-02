@@ -59,7 +59,16 @@
          :git/tag "v2.1.1"
          :git/sha "263f868cf19e73ccda7cda6b4d4af1d8fe504749"}
 
+        ;; the default store: DoltLite (a SQLite fork with Dolt's versioned
+        ;; storage) embedded through doltera.lite, which binds libdoltlite
+        ;; through its own handle so it coexists with libsqlite3 below.
+        jolt-lang/doltera
+        {:git/url "https://github.com/jolt-lang/doltera"
+         :git/tag "v0.3.0"
+         :git/sha "7431403c79f7bd05ce1522ae08c5f22157066dd7"}
+
         ;; durable sessions: jdbc.core over the system libsqlite3 via jolt.ffi
+        ;; — the :sqlite engine, and the fallback when libdoltlite is absent
         jolt-lang/db
         {:git/url "https://github.com/jolt-lang/db"
          :git/tag "v0.4.8"

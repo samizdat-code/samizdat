@@ -26,16 +26,12 @@
   failure mode stays loud."
   (:require [clojure.test :refer [deftest testing is]]
             [clojure.string :as str]
-            ;; db.jdbc registers the java.sql shim clojure.jdbc compiles against and
-            ;; points connection construction at the native driver; it has to load
-            ;; before jdbc.core.
-            [db.jdbc]
-            [jdbc.core :as jdbc]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.loop :as branch-loop]
             [samizdat.agent.state :as state]
             [samizdat.api.runs :as api-runs]
             [samizdat.store.artifacts :as artifacts]
+            [doltera.lite :as lite]
             [samizdat.store.db :as db]
             [samizdat.store.interventions :as interventions]
             [samizdat.lexicon :as lexicon]
@@ -669,18 +665,88 @@
       (is (db/fts5-available? c))
       (finally (db/close c)))))
 
+(defn- failures-fts-round-trip [c]
+  (db/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)"
+                  "sidon set of size 24 exists" "z3 returned unsat"])
+  (db/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)"
+                  "the coloring is schur-good" "monochromatic triple at 3+3=6"])
+  (is (= 1 (count (db/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
+                               "sidon"]))))
+  (is (= 1 (count (db/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
+                               "monochromatic"]))))
+  (is (empty? (db/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
+                           "lean"]))))
+
 (deftest failures-fts-round-trips
-  (with-db [c]
-    (jdbc/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)"
-                      "sidon set of size 24 exists" "z3 returned unsat"])
-    (jdbc/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)"
-                      "the coloring is schur-good" "monochromatic triple at 3+3=6"])
-    (is (= 1 (count (jdbc/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
-                                   "sidon"]))))
-    (is (= 1 (count (jdbc/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
-                                   "monochromatic"]))))
-    (is (empty? (jdbc/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?"
-                               "lean"])))))
+  (with-db [c] (failures-fts-round-trip c)))
+
+;; --- the storage engine: DoltLite by default, SQLite on request ------------
+
+(defn- temp-dir []
+  (str (java.nio.file.Files/createTempDirectory
+        "samizdat-engine" (make-array java.nio.file.attribute.FileAttribute 0))))
+
+(deftest doltlite-is-the-default-engine
+  (when (lite/available?)
+    (let [c (db/connect ":memory:")]
+      (try (is (= :doltlite (db/engine c)))
+           (finally (db/close c))))))
+
+(deftest both-engines-run-the-schema
+  (doseq [e (cond-> [:sqlite] (lite/available?) (conj :doltlite))]
+    (testing (name e)
+      (let [c (db/open! ":memory:" {:engine e})]
+        (try
+          (is (= e (db/engine c)))
+          (is (= (count migrations/migrations) (db/schema-version c)))
+          (is (db/fts5-available? c))
+          (failures-fts-round-trip c)
+          (db/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)" "x" "y"])
+          (is (pos? (db/last-insert-id c)))
+          (is (= 1 (db/change-count c)))
+          (is (= :threw (try (db/atomic c (fn []
+                                            (db/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)" "gone" "r"])
+                                            (throw (ex-info "no" {}))))
+                             (catch Throwable _ :threw))))
+          (is (empty? (db/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?" "gone"])))
+          (finally (db/close c)))))))
+
+(deftest choosing-an-engine
+  (testing "sqlite is always there"
+    (is (= :sqlite (db/resolve-engine :sqlite))))
+  (testing "an unknown engine is refused"
+    (is (thrown? Exception (db/resolve-engine :postgres))))
+  (with-redefs [lite/available? (constantly false)]
+    (testing "doltlite asked for by name and missing fails loudly"
+      (is (thrown-with-msg? Exception #"libdoltlite" (db/resolve-engine :doltlite))))
+    (testing "the default falls back to sqlite when doltlite is not installed"
+      (is (= :sqlite (db/resolve-engine nil)))))
+  (with-redefs [lite/available? (constantly true)]
+    (testing "the default is doltlite when it is installed"
+      (is (= :doltlite (db/resolve-engine nil))))))
+
+(deftest an-existing-sqlite-database-opens-under-doltlite
+  ;; A project from before the switch has a stock SQLite file. DoltLite opens
+  ;; it on SQLite's own B-tree engine, so the history stays readable.
+  (when (lite/available?)
+    (let [path (str (temp-dir) "/samizdat.sqlite3")]
+      (let [c (db/open! path {:engine :sqlite})]
+        (db/execute! c ["INSERT INTO failures_fts (claim, reason) VALUES (?, ?)" "kept claim" "r"])
+        (db/close c))
+      (let [c (db/open! path {:engine :doltlite})]
+        (try
+          (is (= :doltlite (db/engine c)))
+          (is (= (count migrations/migrations) (db/schema-version c)))
+          (is (= 1 (count (db/fetch c ["SELECT claim FROM failures_fts WHERE failures_fts MATCH ?" "kept"]))))
+          (finally (db/close c)))))))
+
+(deftest a-new-doltlite-database-carries-version-control
+  (when (lite/available?)
+    (let [path (str (temp-dir) "/samizdat.sqlite3")
+          c (db/open! path {:engine :doltlite})]
+      (try
+        (is (= "main" (:b (db/fetch-one c "SELECT active_branch() AS b"))))
+        (finally (db/close c))))))
 
 (deftest a-turn-keeps-what-the-model-said
   ;; v1 stored the tool call and the result but not the prose, so a turn that

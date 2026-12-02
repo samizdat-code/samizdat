@@ -17,7 +17,15 @@
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 
 (ns samizdat.store.db
-  "SQLite connection and migration runner (jolt-lang/db over libsqlite3).
+  "The store's connection and migration runner, over one of two engines:
+
+    :doltlite  DoltLite (doltera.lite over libdoltlite) — SQLite's SQL on
+               Dolt's versioned storage, so the file carries commits and
+               branches. The default when libdoltlite is installed.
+    :sqlite    stock SQLite (jolt-lang/db's jdbc.core over libsqlite3).
+
+  Both answer the same shapes (row maps with lower-cased keyword keys, counts
+  from execute!), so nothing above this namespace knows which is underneath.
 
   Writes funnel through one connection on purpose. Five branches appending to
   the journal concurrently means concurrent FFI calls into libsqlite3, and
@@ -31,10 +39,51 @@
             ;; before jdbc.core.
             [db.jdbc]
             [jdbc.core :as jdbc]
+            [doltera.lite :as lite]
             [samizdat.store.migrations :as migrations]))
 
+(def engines #{:doltlite :sqlite})
+
+(defn resolve-engine
+  "The engine to open with, given the one asked for (nil when nobody named
+  one). A named engine that cannot load is an error — someone chose it. The
+  default prefers DoltLite and falls back to SQLite, with a warning, on a
+  machine without libdoltlite."
+  [requested]
+  (cond
+    (= :sqlite requested) :sqlite
+    (= :doltlite requested)
+    (if (lite/available?)
+      :doltlite
+      (throw (ex-info (str "the :doltlite store engine was requested but libdoltlite "
+                           "is not installed (or set DOLTLITE_LIB); install DoltLite "
+                           "or set :db {:engine :sqlite}")
+                      {:engine requested})))
+    (nil? requested)
+    (if (lite/available?)
+      :doltlite
+      (do (log/warn "libdoltlite not found; the store falls back to SQLite."
+                    "Install DoltLite to get the versioned store.")
+          :sqlite))
+    :else (throw (ex-info (str "unknown store engine " (pr-str requested)
+                               "; expected one of " (pr-str engines))
+                          {:engine requested}))))
+
+(defn engine
+  "Which engine `conn` runs on."
+  [conn]
+  (if (lite/connection? conn) :doltlite :sqlite))
+
 (defn connect
-  "Open `path` (a file, or \":memory:\") and return a connection.
+  "Open `path` (a file, or \":memory:\") and return a connection. `opts`
+  takes :engine (see resolve-engine; nil means the default).
+
+  Under DoltLite a new file is created in DoltLite's format, which the stock
+  sqlite3 CLI cannot read — use the doltlite CLI. An existing stock SQLite
+  file opens on SQLite's own B-tree engine, so a project from before the
+  switch keeps its history (without version control on that file). DoltLite
+  has no rollback journal: readers never block the writer, which is what the
+  WAL pragma below buys SQLite, and connect sets its busy timeout.
 
   The two pragmas are about EXTERNAL readers. In-process access is serialized
   through one lock (see with-conn), so the beam's own branches never collide;
@@ -59,11 +108,25 @@
 
   On \":memory:\" the journal_mode pragma is a documented no-op returning
   \"memory\" rather than an error, so tests need no special case."
-  [path]
-  (let [conn (jdbc/connection (str "sqlite:" path))]
-    (jdbc/execute! conn "PRAGMA journal_mode = WAL")
-    (jdbc/execute! conn "PRAGMA busy_timeout = 5000")
-    conn))
+  ([path] (connect path nil))
+  ([path {:keys [engine]}]
+   (case (resolve-engine engine)
+     :doltlite (lite/connect {:path (str path) :busy-timeout-ms 5000})
+     :sqlite (let [conn (jdbc/connection (str "sqlite:" path))]
+               (jdbc/execute! conn "PRAGMA journal_mode = WAL")
+               (jdbc/execute! conn "PRAGMA busy_timeout = 5000")
+               conn))))
+
+;; The two engines' primitives. Unlocked: the public fns below take the lock.
+(defn- raw-fetch [conn q]
+  (if (lite/connection? conn) (lite/fetch conn q) (jdbc/fetch conn q)))
+
+(defn- raw-fetch-one [conn q]
+  (if (lite/connection? conn) (lite/fetch-one conn q) (jdbc/fetch-one conn q)))
+
+(defn- raw-execute!
+  ([conn q] (if (lite/connection? conn) (lite/execute! conn q) (jdbc/execute! conn q)))
+  ([conn q opts] (if (lite/connection? conn) (lite/execute! conn q) (jdbc/execute! conn q opts))))
 
 ;; Public: with-conn expands to (locking conn-lock ...) in the caller's
 ;; namespace, where a private var is refused (as on the JVM; jolt 0.8.11).
@@ -121,21 +184,21 @@
   "A serialized read. Everything that reads the shared connection goes through
   here rather than calling jdbc directly."
   [conn q]
-  (with-conn (jdbc/fetch conn q)))
+  (with-conn (raw-fetch conn q)))
 
 (defn fetch-one [conn q]
-  (with-conn (jdbc/fetch-one conn q)))
+  (with-conn (raw-fetch-one conn q)))
 
 (defn execute!
-  ([conn q] (with-conn (jdbc/execute! conn q)))
-  ([conn q opts] (with-conn (jdbc/execute! conn q opts))))
+  ([conn q] (with-conn (raw-execute! conn q)))
+  ([conn q opts] (with-conn (raw-execute! conn q opts))))
 
 (defn last-insert-id
   "clojure.jdbc has no last-insert-id — it was jolt-lang/db's own helper, and it
   called sqlite's last_insert_rowid(). Asking for that directly keeps every call
   site here meaning what it said."
   [conn]
-  (with-conn (:id (jdbc/fetch-one conn "select last_insert_rowid() as id"))))
+  (with-conn (:id (raw-fetch-one conn "select last_insert_rowid() as id"))))
 
 (defn iso-millis
   "`s`, an ISO-8601 instant, with exactly three fraction digits.
@@ -159,23 +222,25 @@
   (iso-millis (java.time.Instant/now)))
 
 (defn close [conn]
-  ;; jdbc.core's connection is a map carrying a :close thunk, not an object.
-  (when-let [f (:close conn)] (f)))
+  (if (lite/connection? conn)
+    (lite/close conn)
+    ;; jdbc.core's connection is a map carrying a :close thunk, not an object.
+    (when-let [f (:close conn)] (f))))
 
 (defn schema-version [conn]
-  (or (-> (jdbc/fetch-one conn "PRAGMA user_version") vals first) 0))
+  (or (-> (raw-fetch-one conn "PRAGMA user_version") vals first) 0))
 
 (defn- set-schema-version! [conn n]
   ;; PRAGMA does not take bound parameters, so this is interpolated. n is an
   ;; index into a compiled-in vector, never user input.
-  (jdbc/execute! conn (str "PRAGMA user_version = " (long n))))
+  (raw-execute! conn (str "PRAGMA user_version = " (long n))))
 
 (defn change-count
   "Rows affected by the statement just executed on this connection — how a
   guarded UPDATE reports whether it won (provenance R2-4). Read before anything
   else runs on the connection."
   [conn]
-  (-> (jdbc/fetch-one conn "SELECT changes()") vals first))
+  (-> (raw-fetch-one conn "SELECT changes()") vals first))
 
 (defn id-collision?
   "Whether e is a UNIQUE-constraint failure — the only insert error that
@@ -201,7 +266,7 @@
 (defn- columns-of
   "Column names of `table`, or nil when the table does not exist."
   [conn table]
-  (some->> (seq (jdbc/fetch conn (str "PRAGMA table_info(" table ")")))
+  (some->> (seq (raw-fetch conn (str "PRAGMA table_info(" table ")")))
            (map :name)
            set))
 
@@ -253,20 +318,20 @@
                 "migrations — a newer database on an older binary; applying nothing"))
     (doseq [[i statements] (map-indexed vector (subvec migrations/migrations (min applied total)))]
       (let [version (+ applied i 1)]
-        (jdbc/execute! conn "BEGIN IMMEDIATE")
+        (raw-execute! conn "BEGIN IMMEDIATE")
         (try
           (doseq [sql statements]
             (try
-              (jdbc/execute! conn sql)
+              (raw-execute! conn sql)
               (catch Throwable e
                 (throw (ex-info (str "Migration v" version " failed: " (ex-message e))
                                 {:version version
                                  :statement (subs sql 0 (min 120 (count sql)))}
                                 e)))))
           (set-schema-version! conn version)
-          (jdbc/execute! conn "COMMIT")
+          (raw-execute! conn "COMMIT")
           (catch Throwable e
-            (try (jdbc/execute! conn "ROLLBACK") (catch Throwable _ nil))
+            (try (raw-execute! conn "ROLLBACK") (catch Throwable _ nil))
             (throw e)))))
     ;; AFTER migrating, because the question is whether the file matches the
     ;; code once everything that was going to run has run.
@@ -283,33 +348,35 @@
     (schema-version conn)))
 
 (defn open!
-  "Connect, migrate, return the connection.
+  "Connect, migrate, return the connection. `opts` as for connect.
 
   Creates the parent directory first: sqlite does not, and the default path
   now sits one level down (<root>/.samizdat/samizdat.sqlite3), which a fresh
   checkout does not have until something makes it. \":memory:\" has no parent."
-  [path]
-  (when-not (= ":memory:" (str path))
-    (some-> (java.io.File. (str path)) .getAbsoluteFile .getParentFile .mkdirs))
-  (doto (connect path) (migrate!)))
+  ([path] (open! path nil))
+  ([path opts]
+   (when-not (= ":memory:" (str path))
+     (some-> (java.io.File. (str path)) .getAbsoluteFile .getParentFile .mkdirs))
+   (doto (connect path opts) (migrate!))))
 
 (defn table-names
   "Every user table and virtual table in the database, sorted. Used by the
   migration test to check that a multi-statement migration string did not
   silently execute only its first statement."
   [conn]
-  (->> (jdbc/fetch conn "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")
+  (->> (raw-fetch conn "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")
        (map :name)
        (remove #(str/includes? % "_fts_"))
        vec))
 
 (defn fts5-available?
-  "Whether the libsqlite3 the FFI binding loaded has FTS5 compiled in. This is
+  "Whether the library the engine loaded (libsqlite3 or libdoltlite) has FTS5
+  compiled in. This is
   a different question from whether the sqlite3 CLI has it, and the failure
   mode is a migration that throws at startup, so it is probed explicitly."
   [conn]
   (try
-    (jdbc/execute! conn "CREATE VIRTUAL TABLE IF NOT EXISTS __fts5_probe USING fts5(x)")
-    (jdbc/execute! conn "DROP TABLE IF EXISTS __fts5_probe")
+    (raw-execute! conn "CREATE VIRTUAL TABLE IF NOT EXISTS __fts5_probe USING fts5(x)")
+    (raw-execute! conn "DROP TABLE IF EXISTS __fts5_probe")
     true
     (catch Throwable _ false)))
