@@ -23,7 +23,7 @@ YES X=0
 YES X=1
 FAIL
 FAIL
-YES 
+YES
 FAIL
 FAIL
 YES Y=Y
@@ -39,7 +39,7 @@ FAIL
 FAIL
 YES X=X Y=g(h(h(g(X)),b))
 YES W=W Y=f(W,h(b,b))
-YES 
+YES
 FAIL
 FAIL
 FAIL
@@ -81,7 +81,7 @@ FAIL
 YES Y=b
 FAIL
 FAIL
-YES 
+YES
 YES X=1
 YES X=X Y=f(g(h(f(h(1),g(h(X,Z))),X)),1) Z=Z
 FAIL
@@ -98,7 +98,7 @@ FAIL
 YES Z=Z
 YES W=W Y=Y Z=h(g(f(g(g(Y)),g(g(1)))),W)
 FAIL
-YES 
+YES
 YES Z=Z
 FAIL
 FAIL
@@ -186,7 +186,7 @@ FAIL
 FAIL
 FAIL
 FAIL
-YES 
+YES
 YES W=W X=X
 FAIL
 FAIL
@@ -252,7 +252,7 @@ YES X=h(Z,Z) Z=Z
 YES Z=b
 FAIL
 YES Y=Y Z=Y
-YES 
+YES
 FAIL
 YES X=X
 YES W=W Y=f(Z,f(b,W)) Z=Z
@@ -265,7 +265,7 @@ FAIL
 FAIL
 FAIL
 FAIL
-YES 
+YES
 YES W=W
 YES W=W
 YES X=h(1)
@@ -280,7 +280,7 @@ YES W=W X=a Y=Y Z=h(h(f(W,g(W))),g(g(h(Y,a))))
 FAIL
 FAIL
 YES X=X
-YES 
+YES
 YES W=W X=f(a,h(f(a,W)))
 YES W=W Y=Y Z=Z
 YES W=W Y=f(W,Z) Z=Z
@@ -297,4 +297,4 @@ FAIL
 FAIL
 FAIL
 YES Y=Y Z=g(Y)
-YES 
+YES

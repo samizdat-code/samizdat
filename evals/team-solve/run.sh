@@ -4,7 +4,7 @@
 # and append one row to results.jsonl.
 #
 # Usage: PORT=3991 ./run.sh <arm> <problem> [pass] [model]
-#   arm      loop | loop-noprolog | team-solve | team-solve-noideate (or any
+#   arm      loop | loop-noprolog | loop-prolog | team-solve | team-solve-noideate (or any
 #            manifest name)
 #   problem  directory under problems/, or under $PROBLEMS (faults/ for fixtures
 #            that test the supervisor, not the solve rate)
@@ -45,6 +45,15 @@ if [ "$arm" = loop-noprolog ]; then
   mkdir -p "$scratch/.samizdat/prompts"
   awk '/^prolog\(\{/{skip=1; next} skip && /^[a-z_]+\(/{skip=0} !skip' \
     "$repo/resources/prompts/system-tools.md" > "$scratch/.samizdat/prompts/system-tools.md"
+fi
+# The treatment for the prolog tool: the same loop with `prolog` among the
+# implementor's core tools, so its full doc is on the opening request instead
+# of one clipped line behind tool_search (eval mode shows only core docs).
+if [ "$arm" = loop-prolog ]; then
+  loop=loop
+  sed 's/:core-tools #{"thesis" "plan" "done" "give_up" "task" "eval"/:core-tools #{"prolog" "thesis" "plan" "done" "give_up" "task" "eval"/' \
+    "$repo/resources/roles.edn" > "$scratch/.samizdat/roles.edn"
+  grep -q ':core-tools #{"prolog"' "$scratch/.samizdat/roles.edn" || { echo "loop-prolog: core-tools line not found" >&2; exit 1; }
 fi
 printf '{:roles {:default :%s}\n :run {:loop "%s"}}\n' "$model" "$loop" > "$scratch/.samizdat/config.edn"
 # A fixture plants a fault in the project's own workflow before its first run.

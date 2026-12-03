@@ -735,7 +735,8 @@ def main():
             if isinstance(t, str): return t
             if t[0] == "c": return t[1]
             return t[0] + "(" + ",".join(show(x) for x in t[1]) + ")"
-        out.append("YES " + " ".join(f"{v}={show(v)}" for v in sorted(vs)) if uni(a, b) else "FAIL")
+        # a pair with no variables answers a bare YES, no trailing space
+        out.append(" ".join(["YES"] + [f"{v}={show(v)}" for v in sorted(vs)]) if uni(a, b) else "FAIL")
     print("\n".join(out))
 main()
 ''', r'''
@@ -796,7 +797,7 @@ for line in lines[1:1+int(lines[0])]:
         for _ in range(len(vs) + 2):
             for k, x in sol.items(): t = subst(t, k, x)
         return t
-    print("YES " + " ".join(f"{v}={show(full(('v', v)))}" for v in vs))
+    print(" ".join(["YES"] + [f"{v}={show(full(('v', v)))}" for v in vs]))
 ''', [
 """3
 f(X,b) = f(a,Y)
