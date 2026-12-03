@@ -29,11 +29,6 @@
             [jolt.time]
             [clojure.data.json :as json]
             [clojure.string :as str]
-            ;; db.jdbc registers the java.sql shim clojure.jdbc compiles against and
-            ;; points connection construction at the native driver; it has to load
-            ;; before jdbc.core.
-            [db.jdbc]
-            [jdbc.core :as jdbc]
             [jolt.http-client :as http]
             [samizdat.api.client :as client]
             [jolt.process :as p]
@@ -79,14 +74,14 @@
   (let [c (db/connect ":memory:")]
     (try
       (if (db/fts5-available? c)
-        (do (jdbc/execute! c "CREATE VIRTUAL TABLE t USING fts5(claim, reason)")
-            (jdbc/execute! c ["INSERT INTO t VALUES (?, ?)"
+        (do (db/execute! c "CREATE VIRTUAL TABLE t USING fts5(claim, reason)")
+            (db/execute! c ["INSERT INTO t VALUES (?, ?)"
                               "sidon set of size 24" "z3 returned unsat"])
-            (let [rows (jdbc/fetch c ["SELECT claim FROM t WHERE t MATCH ?" "sidon"])]
+            (let [rows (db/fetch c ["SELECT claim FROM t WHERE t MATCH ?" "sidon"])]
               (if (= 1 (count rows))
                 [:pass "match returned the row"]
                 [:fail (str "match returned " (count rows) " rows")])))
-        [:fail "libsqlite3 loaded by the FFI binding has no FTS5"])
+        [:fail (str "no FTS5 in " (name (db/engine c)))])
       (finally (db/close c)))))
 
 (defn- sqlite-concurrency [n]
@@ -94,17 +89,17 @@
   ;; writer this design uses survives concurrent callers.
   (let [c (db/connect ":memory:")]
     (try
-      (jdbc/execute! c "CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
+      (db/execute! c "CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
       (let [lock (Object.)
             fs (mapv (fn [i]
                        (future
                          (dotimes [j 20]
                            (locking lock
-                             (jdbc/execute! c ["INSERT INTO t (v) VALUES (?)"
+                             (db/execute! c ["INSERT INTO t (v) VALUES (?)"
                                                (str i "-" j)])))))
                      (range n))]
         (run! deref fs)
-        (let [n* (-> (jdbc/fetch-one c "SELECT count(*) AS n FROM t") :n)]
+        (let [n* (-> (db/fetch-one c "SELECT count(*) AS n FROM t") :n)]
           (if (= n* (* n 20))
             [:pass (str n* " rows from " n " writers")]
             [:fail (str "expected " (* n 20) " rows, got " n*)])))

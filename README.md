@@ -47,8 +47,8 @@ The binary takes the same modes: `samizdat` starts the server and the TUI,
 `samizdat --headless` the server alone, and `samizdat --connect [URL]` the TUI
 alone against a server that is already running. With the TUI in the same
 process the server's log goes to `.samizdat/samizdat.log`. The FTXUI shim is
-linked into the binary; sqlite, zlib and OpenSSL 3 are the system's, loaded
-at runtime.
+linked into the binary; sqlite, zlib and OpenSSL 3 are the system's, and
+libdoltlite is DoltLite's install, all loaded at runtime.
 
 Prebuilt binaries for macOS (arm64) and Linux (x86_64) are attached to each
 [release](https://github.com/yogthos/samizdat/releases). Pushing a `v*` tag
@@ -96,6 +96,16 @@ be switched to a declared alias with a `model` intervention (`/model critic
 flash`, or `flash:deepseek-v4-pro`). A top-level key a config file sets that
 nothing reads is refused at startup, naming the file and the key.
 
-State lives in `.samizdat/samizdat.sqlite3` (moving to [dolt](https://github.com/dolthub/dolt)
-via [doltera](https://github.com/jolt-lang/doltera)); a run survives restart
-and resumes from its journal.
+State lives in `.samizdat/samizdat.sqlite3`; a run survives restart and
+resumes from its journal. The store runs on
+[DoltLite](https://github.com/dolthub/doltlite) (SQLite's SQL on Dolt's
+versioned storage, embedded through
+[doltera](https://github.com/jolt-lang/doltera)) when libdoltlite is
+installed, and on the system SQLite otherwise. Install DoltLite with
+`DOLTLITE_INSTALL_DIR=$HOME/.local/bin bash -c "$(curl -fsSL
+https://github.com/dolthub/doltlite/releases/latest/download/install.sh)"`.
+A database DoltLite creates is in its own format: inspect it with the
+`doltlite` CLI rather than `sqlite3`. A project's existing SQLite file keeps
+opening as it is. `:db {:engine :sqlite}` in config.edn (or
+`HARNESS_DB_ENGINE=sqlite`) pins SQLite; `:doltlite` pins DoltLite and
+refuses to start without it.

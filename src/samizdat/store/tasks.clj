@@ -97,8 +97,9 @@
                                                     parent_id, run_id, contract, tests,
                                                     stub_file, stubs,
                                                     created_at, updated_at, closed_at, flow,
-                                                    check_cmd)
-                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                                    check_cmd, seq)
+                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                                         (SELECT COALESCE(MAX(seq), 0) + 1 FROM tasks))"
                                 id (str title) (or body "") (or type "task")
                                 status priority parent-id run-id
                                 (or contract "") (or tests "")

@@ -106,6 +106,29 @@ jobs:
             ~/.m2/repository
           key: jolt-deps-v2-${{ hashFiles('deps.edn') }}
 
+      - name: Install DoltLite
+        # The store's default engine. Without it the suite falls back to
+        # SQLite and the DoltLite tests skip, which would hide a regression.
+        # Fetched with the job's token: DoltLite's install.sh asks the
+        # unauthenticated releases API for the latest tag, which a shared
+        # runner is refused (403). Pinned, so a DoltLite release cannot move
+        # the suite under a green commit.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOLTLITE_VERSION: "0.51.17"
+        run: |
+          d=/tmp/doltlite
+          gh release download "v$DOLTLITE_VERSION" --repo dolthub/doltlite --dir "$d" \
+            --pattern "doltlite-lib-linux-x64-$DOLTLITE_VERSION.zip" \
+            --pattern "doltlite-tools-linux-x64-$DOLTLITE_VERSION.zip"
+          (cd "$d" && unzip -q "doltlite-lib-linux-x64-$DOLTLITE_VERSION.zip" \
+                   && unzip -q "doltlite-tools-linux-x64-$DOLTLITE_VERSION.zip")
+          mkdir -p "$HOME/.local/lib" "$HOME/.local/bin"
+          cp -f "$d/doltlite-lib-linux-x64-$DOLTLITE_VERSION"/libdoltlite.so* "$HOME/.local/lib/"
+          install -m 0755 "$d/doltlite-tools-linux-x64-$DOLTLITE_VERSION/doltlite" "$HOME/.local/bin/doltlite"
+          echo "DOLTLITE_LIB=$HOME/.local/lib/libdoltlite.so" >> "$GITHUB_ENV"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Fetch dependencies
         run: jolt -P
 
@@ -245,6 +268,29 @@ jobs:
             ~/.jolt/mvnlibs
             ~/.m2/repository
           key: jolt-deps-v2-${{ hashFiles('deps.edn') }}
+
+      - name: Install DoltLite
+        # The store's default engine. Without it the suite falls back to
+        # SQLite and the DoltLite tests skip, which would hide a regression.
+        # Fetched with the job's token: DoltLite's install.sh asks the
+        # unauthenticated releases API for the latest tag, which a shared
+        # runner is refused (403). Pinned, so a DoltLite release cannot move
+        # the suite under a green commit.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOLTLITE_VERSION: "0.51.17"
+        run: |
+          d=/tmp/doltlite
+          gh release download "v$DOLTLITE_VERSION" --repo dolthub/doltlite --dir "$d" \
+            --pattern "doltlite-lib-linux-x64-$DOLTLITE_VERSION.zip" \
+            --pattern "doltlite-tools-linux-x64-$DOLTLITE_VERSION.zip"
+          (cd "$d" && unzip -q "doltlite-lib-linux-x64-$DOLTLITE_VERSION.zip" \
+                   && unzip -q "doltlite-tools-linux-x64-$DOLTLITE_VERSION.zip")
+          mkdir -p "$HOME/.local/lib" "$HOME/.local/bin"
+          cp -f "$d/doltlite-lib-linux-x64-$DOLTLITE_VERSION"/libdoltlite.so* "$HOME/.local/lib/"
+          install -m 0755 "$d/doltlite-tools-linux-x64-$DOLTLITE_VERSION/doltlite" "$HOME/.local/bin/doltlite"
+          echo "DOLTLITE_LIB=$HOME/.local/lib/libdoltlite.so" >> "$GITHUB_ENV"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Probes
         # FTS5 through the FFI binding, serialized store access, HTTPS

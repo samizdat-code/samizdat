@@ -148,7 +148,7 @@
         ;; recorded reply that names one (`task show sz-ffd83f`) only means
         ;; the same thing under replay if the replay hands out the same ids.
         task-ids (mapv :id (db/fetch conn ["SELECT id FROM tasks WHERE run_id = ?
-                                            ORDER BY created_at, rowid" run-id]))
+                                            ORDER BY created_at, seq" run-id]))
         root (userspace/project-root)]
     (when (str/blank? (str sha))
       (throw (ex-info (str "run " run-id " recorded no git baseline to replay from")

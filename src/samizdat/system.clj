@@ -218,7 +218,9 @@
                        (get-in cfg [:db :path])
                        "— new projects get .samizdat/samizdat.sqlite3; move"
                        "this one there to adopt the new layout"))
-         c (vreset! opened (db/open! (get-in cfg [:db :path])))
+         c (vreset! opened (db/open! (get-in cfg [:db :path])
+                                     {:engine (get-in cfg [:db :engine])}))
+         _ (log/info "db:" (name (db/engine c)) (get-in cfg [:db :path]))
          ;; Point userspace at THIS project — its directory, then its store —
          ;; and reload the policy caches AFTER both, so they hold the
          ;; project's own gates/wordlists/phases (bind-project! carries the
