@@ -1,0 +1,9 @@
+4
+dep app lib
+dep lib core
+opt app log
+dep tool log
+3
+app
+app tool
+lib

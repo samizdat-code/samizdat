@@ -1,0 +1,12 @@
+3 2
+color red green blue
+pet cat dog fish
+8
+diff color=blue pet=fish
+diff color=red color=green
+left color=green pet=cat
+diff pet=cat pet=dog
+next pet=cat pet=fish
+at color=green 2
+next pet=fish pet=cat
+left color=blue color=green

@@ -56,7 +56,7 @@
   ;;
   ;; `intervene` needs no :denied carve-out any more: an explicit surface
   ;; excludes by absence, which is what made the sentinel need one.
-  :tools #{"thesis" "branch_theses" "done" "give_up"
+  :tools #{"prolog" "thesis" "branch_theses" "done" "give_up"
            "plan" "eval" "doc" "complete" "manual" "propose_cell"
            "read_file" "read_digest" "inspect_clojure" "edit_clojure" "apply_clojure_changes" "transform_clojure" "grep" "code_search" "glob" "lsp" "resource" "inference" "diagnosis" "execution" "structural" "debug" "write_file" "edit_file" "patch"
            "shell" "jobs" "websearch" "webfetch" "skill"
@@ -87,7 +87,7 @@
         patch."
   ;; `websearch` is investigation: a supervisor diagnosing an endpoint or a
   ;; library's behaviour has the same need an implementor does.
-  :tools #{"intervene" "read_file" "read_digest" "inspect_clojure" "grep" "lsp" "resource" "inference" "diagnosis" "execution" "skill" "doc" "complete" "manual"
+  :tools #{"prolog" "intervene" "read_file" "read_digest" "inspect_clojure" "grep" "lsp" "resource" "inference" "diagnosis" "execution" "skill" "doc" "complete" "manual"
            "introspect" "cells" "cell" "reload_cells" "manifest" "prompt" "policy" "adopt"
            "fetch_turn" "fetch_artifact" "recall" "remember" "forget" "retire" "outcome"
            "experiment" "verdict" "papercut" "battery" "message" "eval" "shell" "jobs" "websearch" "done" "give_up"
@@ -134,7 +134,7 @@
   ;; Deliberately NO websearch. A reviewer judges the work against what was
   ;; asked, and going off to read the internet is how a review becomes a
   ;; second opinion about the domain instead of a check on the diff.
-  :tools #{"read_file" "read_digest" "inspect_clojure" "grep" "code_search" "glob" "lsp" "resource" "inference" "doc" "complete" "fetch_artifact"
+  :tools #{"prolog" "read_file" "read_digest" "inspect_clojure" "grep" "code_search" "glob" "lsp" "resource" "inference" "doc" "complete" "fetch_artifact"
            "fetch_turn" "recall" "done" "give_up"}
   :prompt "roles/reviewer"
   ;; ITS OUTPUT CONTRACT (karamazov-05z0.14): `done` takes a `result` that
@@ -171,7 +171,7 @@
   ;; listing, a build file's dependency tree. It is still under the approval
   ;; policy like every other shell call. `eval` is left off: an answer is
   ;; read, not run, and loading a project into the image is its own risk.
-  :tools #{"read_file" "read_digest" "inspect_clojure" "grep" "code_search" "glob" "lsp" "resource" "inference" "diagnosis" "execution" "doc" "shell" "jobs"
+  :tools #{"prolog" "read_file" "read_digest" "inspect_clojure" "grep" "code_search" "glob" "lsp" "resource" "inference" "diagnosis" "execution" "doc" "shell" "jobs"
            "websearch" "webfetch" "skill" "manual" "recall" "remember"
            "fetch_turn" "fetch_artifact" "mcp" "done" "give_up"}
   :prompt "roles/answerer"
@@ -216,7 +216,7 @@
   ;; `eval`, where the project has a REPL (karamazov-zheb): run 15c5e038's
   ;; worker could only check a Jolt fix from a fresh shell process. Under
   ;; :eval :mode :off the tool is refused and its documentation left out.
-  :tools #{"read_file" "read_digest" "grep" "code_search" "glob" "write_file" "edit_file" "patch"
+  :tools #{"prolog" "read_file" "read_digest" "grep" "code_search" "glob" "write_file" "edit_file" "patch"
            "shell" "jobs" "eval" "run_check" "done" "give_up"}
   :prompt "roles/solver"
   :frame "solver-frame"

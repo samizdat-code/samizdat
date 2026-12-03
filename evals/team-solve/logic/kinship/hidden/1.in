@@ -1,0 +1,28 @@
+18
+female p0
+male p1
+male p2
+female p3
+female p4
+male p5
+female p7
+female p8
+parent p1 p2
+parent p0 p2
+parent p0 p3
+parent p3 p4
+parent p2 p4
+parent p3 p5
+parent p2 p5
+parent p4 p6
+parent p5 p7
+parent p6 p8
+8
+in-law p8
+half-sibling p7
+grandparent p1
+in-law p1
+aunt p6
+ancestor p8
+ancestor p8
+cousin p0

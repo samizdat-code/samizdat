@@ -1,0 +1,6 @@
+YES Y=Y Z=h(h(Y))
+FAIL
+YES W=W Z=f(W,W)
+FAIL
+YES W=W Y=Y
+FAIL

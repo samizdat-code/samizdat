@@ -1,0 +1,17 @@
+9
+dep e h
+dep e g
+opt d e
+dep g h
+opt b h
+dep d e
+dep e h
+opt b h
+conflict d e
+6
+h e
+d b h
+e h d
+b e h
+h b e
+e g d

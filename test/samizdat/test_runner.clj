@@ -315,6 +315,8 @@
             [samizdat.tui-widgets-test]
             [samizdat.tui-editing-test]
             [samizdat.store-test]
+            [samizdat.logic-test]
+            [samizdat.prolog-tool-test]
             [samizdat.surgeon-inspect-test]
             [samizdat.surgeon-inspect-tool-test]
             [samizdat.surgeon-edit-test]
@@ -424,6 +426,8 @@
     samizdat.tui-widgets-test
     samizdat.tui-editing-test
     samizdat.store-test
+    samizdat.logic-test
+    samizdat.prolog-tool-test
     samizdat.surgeon-inspect-test
     samizdat.surgeon-inspect-tool-test
     samizdat.surgeon-edit-test

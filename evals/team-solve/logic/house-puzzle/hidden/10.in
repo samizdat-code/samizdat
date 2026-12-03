@@ -1,0 +1,6 @@
+3 1
+color red green blue
+3
+before color=green color=blue
+diff color=blue color=green
+at color=red 3

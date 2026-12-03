@@ -1,0 +1,8 @@
+3 2
+color red green blue
+pet cat dog fish
+4
+at color=red 1
+left color=green color=blue
+same pet=dog color=blue
+next pet=cat pet=dog

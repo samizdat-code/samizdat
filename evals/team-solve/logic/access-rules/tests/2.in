@@ -1,0 +1,7 @@
+2
+member bob dev
+allow role:dev * /src/*
+3
+bob write /src/x/y
+bob read /src
+carl read /src/x

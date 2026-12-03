@@ -1,0 +1,12 @@
+3 3
+color red green blue
+pet cat dog fish
+drink tea milk water
+7
+diff drink=tea pet=fish
+at drink=water 1
+at pet=dog 1
+next color=blue drink=milk
+at color=blue 3
+next pet=fish pet=dog
+left color=red color=blue

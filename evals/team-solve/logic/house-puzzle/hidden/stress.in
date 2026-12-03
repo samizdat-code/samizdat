@@ -1,0 +1,73 @@
+5 5
+color red green blue white ivory
+pet cat dog fish bird horse
+drink tea milk water juice coffee
+job baker smith cook tailor miner
+food bread cheese apple plum nut
+66
+left pet=fish food=bread
+same color=blue food=nut
+before color=white food=apple
+at pet=dog 4
+before drink=milk pet=fish
+at food=apple 5
+at food=nut 3
+next color=blue color=ivory
+at pet=horse 1
+at pet=fish 3
+at color=white 4
+at pet=bird 2
+left color=ivory color=blue
+at color=red 5
+diff pet=cat drink=coffee
+diff color=red pet=bird
+diff job=miner job=tailor
+at drink=water 3
+at pet=bird 2
+same color=ivory food=cheese
+at color=ivory 2
+same food=nut pet=fish
+left food=bread drink=tea
+next pet=dog drink=tea
+at drink=water 3
+at food=bread 4
+next drink=juice color=red
+at job=tailor 1
+diff pet=dog drink=coffee
+diff food=plum pet=cat
+at food=cheese 2
+diff pet=fish food=apple
+diff drink=milk color=red
+diff food=cheese pet=horse
+next color=blue food=bread
+same job=smith food=bread
+diff job=smith drink=tea
+left drink=water job=smith
+before pet=horse food=bread
+next pet=fish pet=dog
+before pet=horse drink=juice
+diff job=miner food=bread
+next drink=milk pet=horse
+diff pet=horse color=ivory
+at drink=milk 2
+diff color=red color=blue
+next pet=cat drink=juice
+diff pet=cat pet=horse
+before drink=water pet=cat
+left food=nut job=smith
+before color=green drink=milk
+diff job=cook food=plum
+at color=red 5
+at color=ivory 2
+next color=red food=bread
+diff food=plum pet=dog
+diff drink=tea color=ivory
+at job=cook 2
+before color=white drink=tea
+diff drink=water color=green
+same drink=water pet=fish
+next job=tailor color=ivory
+at pet=dog 4
+at color=ivory 2
+diff color=green drink=milk
+before drink=juice job=miner

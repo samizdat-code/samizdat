@@ -1,0 +1,32 @@
+22
+male p0
+female p1
+female p2
+female p3
+male p4
+female p5
+male p6
+female p7
+male p8
+parent p1 p2
+parent p0 p2
+parent p1 p3
+parent p3 p4
+parent p2 p4
+parent p3 p5
+parent p2 p5
+parent p4 p6
+parent p5 p6
+parent p4 p7
+parent p5 p7
+parent p6 p8
+parent p7 p8
+8
+sibling p2
+aunt p1
+full-sibling p0
+in-law p7
+grandparent p2
+aunt p7
+sibling p2
+aunt p4

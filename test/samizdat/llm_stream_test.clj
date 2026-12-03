@@ -85,12 +85,13 @@
   (is (= {:reasoning "r"} (stream/delta (chunk {:reasoning "r"}))))
   (is (nil? (stream/delta (chunk {:tool_calls [{:index 0}]})))))
 
-(defn- free-port [] (with-open [s (java.net.ServerSocket. 0)] (.getLocalPort s)))
-
-(defn- with-server [handler f]
-  (let [port (free-port)
-        server (adapter/run-server handler {:port port})]
-    (try (f port) (finally (adapter/stop-server server)))))
+(defn- with-server
+  "Run `f` with the port of a server on `handler`. Port 0 lets the OS pick
+  and the handle names it: asking for a free port first and binding it after
+  left a window another process could take it in."
+  [handler f]
+  (let [server (adapter/run-server handler {:port 0})]
+    (try (f (:port server)) (finally (adapter/stop-server server)))))
 
 (deftest a-streamed-post-hands-on-each-delta-and-returns-the-whole
   (let [seen (atom [])

@@ -1,0 +1,29 @@
+19
+male p2
+female p3
+female p4
+female p5
+female p6
+male p7
+male p8
+parent p1 p2
+parent p0 p2
+parent p0 p3
+parent p1 p3
+parent p2 p4
+parent p3 p5
+parent p2 p5
+parent p4 p6
+parent p5 p6
+parent p5 p7
+parent p6 p8
+parent p7 p8
+8
+sibling p4
+cousin p6
+uncle p4
+grandparent p3
+full-sibling p5
+cousin p8
+ancestor p4
+sibling p1

@@ -1,0 +1,7 @@
+6
+g(Z) = g(h(h(Y)))
+f(X,h(f(Z,W),f(W,Y))) = X
+f(W,W) = Z
+h(g(h(W,X)),h(h(W))) = X
+h(h(g(W)),Y) = h(h(g(W)),Y)
+g(1) = b

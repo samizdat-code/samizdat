@@ -192,7 +192,7 @@
   :banner {"read_file" "path" "write_file" "path" "edit_file" "path"
            "read_digest" "path" "patch" "path" "shell" "command"
            "grep" "pattern" "glob" "pattern" "eval" "code"
-           "code_search" "query"}
+           "code_search" "query" "prolog" "query"}
   ;; How many lines of a result show before the rest folds.
   :result-lines 4
   ;; How many earlier runs a run started from the compose box carries above

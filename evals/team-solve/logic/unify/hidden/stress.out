@@ -1,0 +1,300 @@
+YES W=h(Y) Y=Y
+FAIL
+FAIL
+FAIL
+FAIL
+YES W=W X=X Z=h(X,W)
+YES W=W Z=W
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES Y=Y Z=Y
+YES W=g(Z) Z=Z
+YES W=W X=X Y=Y
+FAIL
+YES Y=b
+YES W=0
+YES W=W
+YES Y=0
+FAIL
+YES X=0
+YES X=1
+FAIL
+FAIL
+YES
+FAIL
+FAIL
+YES Y=Y
+FAIL
+YES Y=Y
+FAIL
+YES W=g(1)
+FAIL
+YES Y=Y Z=Y
+YES W=W
+YES W=W X=f(h(f(f(h(g(Y)),Y),Y)),W) Y=Y
+FAIL
+FAIL
+YES X=X Y=g(h(h(g(X)),b))
+YES W=W Y=f(W,h(b,b))
+YES
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES Y=Y Z=g(Y)
+FAIL
+YES Z=Z
+YES W=f(Y,0) Y=Y
+YES X=h(1)
+YES X=X
+YES W=W Y=W
+YES W=W X=X Y=Y Z=Z
+YES W=W Y=h(0,W)
+YES W=W X=X Y=g(f(W,X))
+YES W=W X=h(f(h(W),g(W)),W)
+FAIL
+FAIL
+YES Y=Y
+FAIL
+FAIL
+YES W=W X=X Z=Z
+YES Z=1
+YES W=W Y=Y Z=g(f(h(f(b,W)),h(W,g(Y))))
+FAIL
+YES Y=Y
+YES W=h(Y) Y=Y
+FAIL
+YES W=g(g(Z)) Z=Z
+FAIL
+YES X=1
+YES X=X
+FAIL
+YES Y=b
+FAIL
+FAIL
+YES
+YES X=1
+YES X=X Y=f(g(h(f(h(1),g(h(X,Z))),X)),1) Z=Z
+FAIL
+YES X=g(h(Z,Y)) Y=Y Z=Z
+FAIL
+YES W=W Y=Y Z=Z
+YES X=X Y=h(b,X)
+YES W=W Y=W
+FAIL
+YES Y=Y Z=g(h(Y))
+FAIL
+FAIL
+FAIL
+YES Z=Z
+YES W=W Y=Y Z=h(g(f(g(g(Y)),g(g(1)))),W)
+FAIL
+YES
+YES Z=Z
+FAIL
+FAIL
+FAIL
+YES X=X
+FAIL
+YES Y=Y Z=g(Y)
+FAIL
+FAIL
+YES W=W
+FAIL
+YES Y=Y
+FAIL
+YES Y=f(1,h(Z)) Z=Z
+FAIL
+YES W=W
+YES Y=Y Z=Y
+YES Z=g(h(0,b))
+YES Y=Y
+YES W=h(a)
+YES Y=Y
+FAIL
+FAIL
+FAIL
+YES Y=Y
+FAIL
+YES Y=b
+FAIL
+YES X=X
+FAIL
+FAIL
+FAIL
+YES W=h(h(h(h(h(Y))),g(f(f(g(Y),Y),Y)))) Y=Y
+YES W=W
+FAIL
+FAIL
+FAIL
+YES X=0
+YES W=W Z=W
+FAIL
+FAIL
+YES Y=0
+FAIL
+FAIL
+YES W=a
+FAIL
+YES W=W X=X Z=Z
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES X=b
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES X=X
+FAIL
+FAIL
+FAIL
+YES X=X
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES Z=1
+FAIL
+FAIL
+FAIL
+FAIL
+YES Y=g(g(f(Z,g(1)))) Z=Z
+FAIL
+FAIL
+YES Z=0
+YES Y=Y
+FAIL
+YES W=f(1,h(0))
+FAIL
+FAIL
+FAIL
+FAIL
+YES
+YES W=W X=X
+FAIL
+FAIL
+YES Y=b
+YES Y=Y
+YES W=W Z=W
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES W=W X=W
+YES Z=Z
+YES W=1
+YES W=W X=g(W) Y=W
+YES Y=Y
+YES W=W X=X Y=Y Z=h(f(W,X),Y)
+FAIL
+FAIL
+YES Y=Y
+YES W=W X=X Y=Y
+YES Y=b
+FAIL
+YES W=h(f(Y,0)) Y=Y
+YES Y=Y Z=h(g(Y),Y)
+FAIL
+FAIL
+YES X=X Y=X
+YES W=W X=g(f(h(h(f(Y,W))),g(Y))) Y=Y
+FAIL
+FAIL
+FAIL
+YES X=X Y=h(g(g(g(0))),X)
+YES Z=Z
+FAIL
+FAIL
+YES Y=Y
+YES Z=Z
+YES W=W Z=h(g(W),b)
+FAIL
+YES X=X Z=h(X)
+YES W=0
+FAIL
+FAIL
+YES X=X
+FAIL
+YES W=W Z=f(W,1)
+YES W=W Z=W
+YES W=W
+FAIL
+YES Y=h(a)
+YES Y=Y
+YES W=b
+FAIL
+YES W=W
+YES W=f(f(Z,Y),Y) Y=Y Z=Z
+YES X=h(Z,Z) Z=Z
+YES Z=b
+FAIL
+YES Y=Y Z=Y
+YES
+FAIL
+YES X=X
+YES W=W Y=f(Z,f(b,W)) Z=Z
+FAIL
+FAIL
+YES W=f(g(h(0,Y)),h(1,h(Y))) Y=Y
+YES W=W Z=W
+FAIL
+FAIL
+FAIL
+FAIL
+FAIL
+YES
+YES W=W
+YES W=W
+YES X=h(1)
+YES W=W Z=f(g(W),f(h(W),b))
+FAIL
+YES Y=Y
+FAIL
+YES Y=g(h(a,1))
+FAIL
+YES W=W
+YES W=W X=a Y=Y Z=h(h(f(W,g(W))),g(g(h(Y,a))))
+FAIL
+FAIL
+YES X=X
+YES
+YES W=W X=f(a,h(f(a,W)))
+YES W=W Y=Y Z=Z
+YES W=W Y=f(W,Z) Z=Z
+FAIL
+YES W=W X=X Y=h(f(h(f(X,W)),h(X)),X)
+FAIL
+FAIL
+YES W=g(g(X)) X=X
+YES Y=1
+YES W=0
+YES X=0
+FAIL
+FAIL
+FAIL
+FAIL
+YES Y=Y Z=g(Y)
+YES

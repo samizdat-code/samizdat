@@ -193,6 +193,17 @@ code_search({query, limit?})
     and the lines that matched best. A file whose path holds a word ranks
     above one that only mentions it. `limit` hits (default 10). For an
     exact regex use grep.
+prolog({query, program?, paths?, limit?, explain?, timeout_ms?})
+    Reason in Prolog instead of in prose when a conclusion follows from rules:
+    what a change affects, which combinations a constraint allows, whether a
+    state is reachable, what must hold for a case to pass. State the facts you
+    found and the rules you believe as clauses, ask the query, and read the
+    answers the engine derives — every binding, or false when nothing derives
+    it (closed world: what is not stated is false). Keep a model that grows
+    across calls in a .pl file in the project and name it in `paths`.
+    `explain: true` returns the derivation. Recursion, lists, arithmetic,
+    negation, if-then-else, findall/3 and the usual list predicates; no cut,
+    assert or I/O.
 read_digest({paths?, turns?, question, anchors?})
     Ask a question about one or more files and get bullets back, instead of
     paging the files through your context. A reader — a cheaper model, when

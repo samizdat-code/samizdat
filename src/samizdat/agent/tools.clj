@@ -98,6 +98,7 @@
             [samizdat.agent.tools.resource]
             [samizdat.agent.tools.inference]
             [samizdat.agent.tools.diagnosis]
+            [samizdat.agent.tools.prolog]
             [samizdat.agent.tools.execution]
             [samizdat.agent.tools.debug]
             [samizdat.agent.tools.structural]

@@ -1,0 +1,5 @@
+2 1
+color red green
+2
+diff color=red color=green
+at color=red 1

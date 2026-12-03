@@ -242,6 +242,13 @@
    ;; (karamazov-k7gl.7). Same reach as grep.
    "code_search" {:reach :host-bytes
                   :also "an FTS5 index of the root's files in the harness db"}
+   ;; Runs Prolog in process over clolog, with nothing the program says
+   ;; reaching eval (samizdat.logic refuses do, evals-from?, truthy?, ->?,
+   ;; lisp and lispp, and strips the transforms that expand to them). Its
+   ;; `paths` resolve like read_file's, under the same exposure check, and an
+   ;; answer can echo a term from those files: :host-bytes, as read_file is.
+   "prolog"      {:reach :host-bytes
+                  :also "files/resolve-read! for paths; the query on a fiber killed at gates.edn :prolog's deadline"}
    ;; Opens a child BRANCH of the same run (karamazov-k7gl.9). It touches
    ;; nothing itself; every tool the child calls is its own call through
    ;; run-tool, under the same ceiling, policy and exposure as the parent's,

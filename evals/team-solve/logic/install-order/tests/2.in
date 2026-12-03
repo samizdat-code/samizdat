@@ -1,0 +1,6 @@
+2
+dep a b
+conflict a c
+2
+a c
+b c

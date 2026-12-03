@@ -1,0 +1,3 @@
+YES X=a Y=b
+YES X=h(Y) Y=Y
+FAIL

@@ -1,0 +1,6 @@
+YES W=W Y=W
+FAIL
+FAIL
+YES W=h(X,f(a,1)) X=X
+FAIL
+FAIL
