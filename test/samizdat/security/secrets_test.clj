@@ -249,3 +249,25 @@
   (is (= #{"A" "B"} (secrets/refs-in "x {{env/A}} {{env/B}} {{env/A}}")))
   (is (= #{"B"} (secrets/refs-refused "x {{env/A}} {{env/B}}" #{"A"})))
   (is (empty? (secrets/refs-refused "no refs" #{}))))
+
+(deftest git-config-env-is-passed-whole-or-not-at-all
+  ;; git reads GIT_CONFIG_COUNT and then GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n,
+  ;; and refuses to run ("missing config key GIT_CONFIG_KEY_0") when one is
+  ;; gone. KEY trips the name pattern, so the set used to arrive half-scrubbed
+  ;; and every git a tool ran failed.
+  (let [env {"PATH" "/bin"
+             "GIT_CONFIG_COUNT" "1"
+             "GIT_CONFIG_KEY_0" "url.https://github.com/.insteadOf"
+             "GIT_CONFIG_VALUE_0" "git@github.com:"}]
+    (testing "scrubbed, none of the set reaches the child"
+      (is (= {"PATH" "/bin"} (secrets/scrub-env env))))
+    (testing "passed by name, all of it does"
+      (is (= env (secrets/scrub-env env #{"GIT_CONFIG_COUNT" "GIT_CONFIG_KEY_0" "GIT_CONFIG_VALUE_0"})))))
+  (testing "a GIT_CONFIG_PARAMETERS the value check would redact is dropped, not mangled"
+    (is (= {} (secrets/scrub-env
+               {"GIT_CONFIG_PARAMETERS" "'http.extraheader'='Authorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789'"}))))
+  (testing "a harmless one passes"
+    (is (= {"GIT_CONFIG_PARAMETERS" "'core.quotepath'='false'"}
+           (secrets/scrub-env {"GIT_CONFIG_PARAMETERS" "'core.quotepath'='false'"}))))
+  (testing "GIT_CONFIG_COUNT 0 with nothing behind it is whole"
+    (is (= {"GIT_CONFIG_COUNT" "0"} (secrets/scrub-env {"GIT_CONFIG_COUNT" "0"})))))

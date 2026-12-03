@@ -186,6 +186,28 @@
   sets JOLT_PWD from the cwd `:dir` gave it, which is the right answer."
   #{"JOLT_PWD"})
 
+(defn- git-config-whole
+  "`out` (the scrubbed env) with git's environment config made whole or
+  removed. git reads GIT_CONFIG_COUNT and then GIT_CONFIG_KEY_n and
+  GIT_CONFIG_VALUE_n for every n below it, and refuses to run at all when one
+  is missing — and KEY trips the name pattern, so the set came through
+  half-scrubbed. A value can be a credential (an http.extraHeader), so the
+  set is not passed whole: it goes unless every member came through as it
+  was. GIT_CONFIG_PARAMETERS, the same thing in one var, is dropped rather
+  than left redacted, which git cannot parse."
+  [env out]
+  (let [n (some-> (get env "GIT_CONFIG_COUNT") str str/trim parse-long)
+        members (when n (cons "GIT_CONFIG_COUNT"
+                              (mapcat (fn [i] [(str "GIT_CONFIG_KEY_" i) (str "GIT_CONFIG_VALUE_" i)])
+                                      (range n))))
+        intact? (fn [k] (and (contains? env k) (= (get env k) (get out k))))
+        out (if (and (contains? out "GIT_CONFIG_COUNT") (not (and n (every? intact? members))))
+              (into {} (remove (fn [[k _]] (re-matches #"GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)" (str k))) out))
+              out)]
+    (if (and (contains? out "GIT_CONFIG_PARAMETERS") (not (intact? "GIT_CONFIG_PARAMETERS")))
+      (dissoc out "GIT_CONFIG_PARAMETERS")
+      out)))
+
 (defn scrub-env
   "The environment a subprocess is allowed to see. Name-sensitive vars and
   `parent-only-vars` are removed; any remaining var whose value is
@@ -198,17 +220,19 @@
   ([env pass]
   (let [pass (set (map str pass))
         known (stripped-values (apply dissoc env pass))]
-    (into {}
-          (keep (fn [[k v]]
-                  (cond
-                    (contains? pass (str k)) [k v]
-                    (contains? parent-only-vars (str k)) nil
-                    (sensitive-name? k) nil
-                    (or (sensitive-value? v)
-                        (some #(str/includes? (str v) %) known))
-                    [k redacted]
-                    :else [k v])))
-          env))))
+    (git-config-whole
+     env
+     (into {}
+           (keep (fn [[k v]]
+                   (cond
+                     (contains? pass (str k)) [k v]
+                     (contains? parent-only-vars (str k)) nil
+                     (sensitive-name? k) nil
+                     (or (sensitive-value? v)
+                         (some #(str/includes? (str v) %) known))
+                     [k redacted]
+                     :else [k v])))
+           env)))))
 
 (defn scrubbed-process-env
   "The current process environment, scrubbed — what a spawned tool inherits.
