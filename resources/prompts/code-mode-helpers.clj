@@ -37,10 +37,14 @@
 (defn sh
   "Run a program, argv-style: (sh \"make\" \"test\"). Options first:
   (sh {:dir \"sub\" :env {\"PORT\" 8080}} \"npm\" \"start\"). Returns stdout;
-  a non-zero exit throws, (ex-data e) holding {:exit :out :err}."
+  a non-zero exit throws, (ex-data e) holding {:exit :out :err}. Every
+  argument is passed as itself, so a \"<\" is an argument, not a redirect:
+  (sh {:in-file \"t/1.in\"} \"python3\" \"sol.py\") reads stdin from a file,
+  relative to :dir when both are given."
   [& args]
   (let [[opts argv] (if (map? (first args)) [(first args) (rest args)] [{} args])
         command (str/join " " (map quote-arg argv))
+        command (if (:in-file opts) (str command " < " (quote-arg (:in-file opts))) command)
         command (if (seq (:env opts))
                   (str (str/join " " (for [[k v] (:env opts)] (str (name k) "=" (quote-arg v))))
                        " " command)

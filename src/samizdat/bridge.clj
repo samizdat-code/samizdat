@@ -173,9 +173,11 @@
   "What `deliver!` hands back for a tool result `r` (`{:category :result}`):
   the result text when the call succeeded or was neutral, the text as an
   error otherwise — a refusal or a failure fails the form that asked — and
-  the tool's `:data` beside either when it has one."
+  the tool's `:data` beside either when it has one. A policy refusal is an
+  error whatever its category: shell's unanswered :ask is :neutral for the
+  cull counter, and as a value it read as the command's output."
   [r]
-  (cond-> (if (#{:success :neutral} (:category r))
+  (cond-> (if (and (#{:success :neutral} (:category r)) (not (:policy-refusal? r)))
             {:value (str (:result r))}
             {:error (str (:result r))})
     ;; The result as data when the tool has it (shell's exit and streams):

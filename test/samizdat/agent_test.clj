@@ -1030,6 +1030,26 @@
                   (:messages after))
             "the branch is told the prologue is over and why")))))
 
+(deftest a-read-only-role-is-never-told-the-prologue-is-over
+  ;; The supervisor and the tester run through the same loop manifest, so the
+  ;; explore clock ran on them too, and a supervisor was told at its sixth
+  ;; turn to make concrete edits and a green test run. Only a role that can
+  ;; write has a build phase to be pushed into, the prologue-cap gate's rule.
+  (let [c (db/connect ":memory:")
+        _ (db/migrate! c)
+        rid (runs/start-run! c {:problem "p" :beam-width 1})
+        b (assoc (state/new-branch {:id "SUP" :problem "p"})
+                 :role :supervisor :advisory? true)
+        cap (gates/threshold :explore-cap)]
+    (runs/open-branch! c rid {:branch-id "SUP" :created-at-turn 0 :role :supervisor})
+    (with-redefs [llm/chat (fn [& _] {:content "nothing to report" :finish-reason "stop"})]
+      (let [after (wf/run-turn {:conn c :run-id rid :max-turns 40
+                                :llm-adapter :a :llm-config {:max-tokens 16384}}
+                               b (inc cap))]
+        (is (= :explore (:phase after)))
+        (is (not-any? #(str/includes? (str (:content %)) "prologue is over")
+                      (:messages after)))))))
+
 (deftest a-root-branch-starts-its-phase-clock-at-zero
   ;; loop.clj creates the root branch without :created-at-turn, so the phase
   ;; clock has to survive that: a nil :phase-entered-turn is a trap for the
