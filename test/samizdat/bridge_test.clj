@@ -24,6 +24,14 @@
   (is (= {:error "refused"} (bridge/answer {:category :mechanics :result "refused"})))
   (is (= {:error "no such file"} (bridge/answer {:category :failure :result "no such file"}))))
 
+(deftest a-command-waiting-on-approval-fails-the-form
+  ;; shell's :ask is :neutral, so an eval's (rm "f") got the "needs approval"
+  ;; text back as stdout, returned nil, and left the file: GLM runs spent
+  ;; five turns and more deleting a scratch file that never went.
+  (is (= {:error "Command needs approval: `rm -f f`."}
+         (bridge/answer {:category :neutral :policy-refusal? true
+                         :result "Command needs approval: `rm -f f`."}))))
+
 (deftest the-install-source-reads-and-names-each-tool
   (let [src (bridge/install-source #{"grep" "read_file"} [] 'tool
                                    {:timeout-ms 1000 :timeout-message "slow"})

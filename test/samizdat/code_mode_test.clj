@@ -84,6 +84,10 @@
             (is (= "\"hi there\\n\"" (:value (ev "(sh \"echo\" \"hi there\")"))))
             (is (= "1" (:value (ev "(try (sh \"false\") (catch Exception e (:exit (ex-data e))))"))))
             (is (= "{:exit 3, :out \"\", :err \"\"}" (:value (ev "(sh* \"sh\" \"-c\" \"exit 3\")")))))
+          (testing "stdin comes from a file with :in-file; a bare < stays an argument"
+            (spit (str root "/in.txt") "b\na\n")
+            (is (= "\"a\\nb\\n\"" (:value (ev "(sh {:in-file \"in.txt\"} \"sort\")"))))
+            (is (= "\"<\\n\"" (:value (ev "(sh \"echo\" \"<\")")))))
           (testing "spit writes through the bridge; cat is still the transducer"
             (ev "(spit \"out.txt\" \"abc\")")
             (is (= "abc" (slurp (str root "/out.txt"))))

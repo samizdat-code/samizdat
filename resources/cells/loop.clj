@@ -24,6 +24,7 @@
             [samizdat.agent.loop :as turn]
             [samizdat.agent.reflect :as reflect]
             [samizdat.agent.revise :as revise]
+            [samizdat.agent.roles :as roles]
             [samizdat.agent.state :as state]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]
@@ -47,7 +48,8 @@
 (cell/defcell :loop/assemble
   {:doc "Open the turn: capture the before-snapshot the settle step compares
         against, normalize the role/live/reasoning request context once for
-        measurement and dispatch, and run the explore-prologue release valve."
+        measurement and dispatch, and run the explore-prologue release valve on a branch whose role
+        can write."
    :pure true
    :requires []
    :input  [:map [:branch :map] [:turn :int]]
@@ -56,7 +58,13 @@
     (assoc data
            :before branch
            :request-ctx (turn/request-context ctx branch)
-           :branch (turn/phase-valve branch turn))))
+           ;; The explore/build clock is a writer's: a role that cannot write
+           ;; (the supervisor, the tester) has no build phase to be pushed
+           ;; into, and was told to make edits it may not make. The same rule
+           ;; as gates.edn :prologue-cap.
+           :branch (if (roles/may-use? (:role branch) "write_file")
+                     (turn/phase-valve branch turn)
+                     (assoc branch :current-turn turn)))))
 
 (cell/defcell :budget/admit
   {:doc "Reserve this call's worst case against the run's token budget before

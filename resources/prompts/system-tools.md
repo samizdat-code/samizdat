@@ -90,6 +90,7 @@ eval({code, timeout_ms?, reload?, restart?, wait?, abort?})
 {% if bridge-tools %}    CODE MODE: TOOLS ARE FUNCTIONS INSIDE EVAL, AND THIS IS THE WAY TO WORK.
     Functions that return values: (sh "make" "test") → stdout, one program and
     its arguments, a non-zero exit throws with (ex-data e) → {:exit :out :err};
+    (sh {:in-file "t/1.in"} "python3" "sol.py") reads stdin from a file;
     (sh* ...) → {:exit :out :err}; (cat f) (head f n) (tail f n) → text;
     (ls d) (glob "src/**/*.clj") → paths; (grep #"re" path?) → ["path:line:text"];
     (stat p) (exists? p); (spit f s) (edit f old new), checked like write_file;
