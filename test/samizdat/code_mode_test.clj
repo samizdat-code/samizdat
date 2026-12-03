@@ -124,16 +124,23 @@
     (is (= "short" (#'aloop/truncate "short" 7 nil spill)) "and nothing written for a result that fits")))
 
 (deftest a-long-eval-is-handed-back-and-goes-on
+  ;; The slow evals block on a promise the test releases rather than sleeping
+  ;; past the stall limit: on a loaded runner a 30 ms timed wait woke after a
+  ;; 120 ms sleep had ended, and the eval came back finished, not stalled.
   (let [stalling #'route/stalling
         k ["/tmp/stall-root" (gensym "s")]
-        slow (fn [ms v] (fn [_] (Thread/sleep ms) {:ok true :value v}))]
+        slow (fn [ms v] (fn [_] (Thread/sleep ms) {:ok true :value v}))
+        gated (fn [gate v] (fn [_] (deref gate 10000 nil) {:ok true :value v}))
+        settled (fn [] (some-> (get @@#'route/detached k) :result (deref 10000 nil)))]
     (testing "a quick eval answers as before"
       (is (= {:ok true :value "1"} (stalling {} k "(+ 1)" 200 100 (slow 0 "1")))))
     (testing "a slow one comes back, the session is busy, and wait gets its result"
-      (let [r (stalling {} k "(build)" 50 100 (slow 400 "built"))]
+      (let [gate (promise)
+            r (stalling {} k "(build)" 50 100 (gated gate "built"))]
         (is (= "(build)" (get-in r [:stalled :code])))
         (is (= "(build)" (get-in (stalling {} k "(other)" 50 100 (slow 0 "x")) [:busy :code]))
             "a new eval is not run while it runs")
+        (deliver gate true)
         (let [w (stalling {:wait? true} k "" 2000 100 nil)]
           (is (= "built" (:value w)))
           (is (= "(build)" (get-in w [:waited :code]))))
@@ -148,8 +155,10 @@
           (is (= "(loop [])" (get-in a [:aborted :code])))
           (is (= "interrupted: :stopped" (get-in a [:finished :error]))))))
     (testing "one that ends on its own hands its result to the next call"
-      (is (:stalled (stalling {} k "(slow)" 30 100 (slow 120 "late"))))
-      (Thread/sleep 300)
+      (let [gate (promise)]
+        (is (:stalled (stalling {} k "(slow)" 30 100 (gated gate "late"))))
+        (deliver gate true)
+        (settled))
       (let [r (stalling {} k "(next)" 200 100 (slow 0 "now"))]
         (is (= "now" (:value r)))
         (is (= "late" (get-in r [:earlier :value])))
