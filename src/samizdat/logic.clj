@@ -39,20 +39,23 @@
   compiled program are the ones this namespace emits, for arithmetic and
   findall, and they take the model's terms QUOTED. clolog substitutes bindings
   inside a quoted form, so a bound term arrives at `arith` as data and is
-  never evaluated.
+  never evaluated; an unbound one arrives as a ?name@index symbol
+  (clolog/*eval-non-ground*), one per variable.
 
   WHAT IS SUPPORTED. Facts and rules; `,` `;` `->` `\\+`; `=` `\\=` `==` `\\==`;
   `is` and `< > =< >= =:= =\\=` over `+ - * / // mod abs min max`; `once/1`,
-  `findall/3`, `true`, `fail`; lists with `[H|T]`; quoted atoms and strings;
-  `%` and `/* */` comments; and a small list library (member, append, length,
-  reverse, nth0, nth1, last, select, sum_list, max_list, min_list, between,
-  memberchk). NOT supported: cut (use once/1), assert/retract, call/N on a
-  variable, and I/O. Arithmetic on an unbound variable FAILS where ISO Prolog
-  would raise — clolog evaluates a form only when it is ground.
+  `findall/3`, `var/1`, `ground/1`, `true`, `fail`; lists with `[H|T]`;
+  quoted atoms and strings; `%` and `/* */` comments; and a small list library
+  (member, append, length, reverse, nth0, nth1, last, select, sum_list,
+  max_list, min_list, between, memberchk). Unification has the occurs check.
+  Arithmetic on an unbound variable or an unknown functor is a type error
+  (:not-a-number), as ISO Prolog raises one. NOT supported: cut (use once/1),
+  assert/retract, call/N on a variable, and I/O.
 
   EVERY SOLVE IS ITS OWN WORLD: a fresh knowledge base, bound for that call,
-  under a deadline. The engine has no step budget, so a left-recursive rule
-  would otherwise run forever."
+  under a deadline. The answers run on a fiber killed at the deadline; the
+  explain trace runs on a thread that checks it on every search step
+  (clolog/*step-check*). A left-recursive rule would otherwise run forever."
   (:require [clojure.string :as str]
             [clojure.walk :as walk]
             [clolog.core :as clolog]
