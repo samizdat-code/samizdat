@@ -34,19 +34,35 @@
 
 ;; --- programs ---------------------------------------------------------------
 
-(defn sh
-  "Run a program, argv-style: (sh \"make\" \"test\"). Options first:
-  (sh {:dir \"sub\" :env {\"PORT\" 8080}} \"npm\" \"start\"). Returns stdout;
-  a non-zero exit throws, (ex-data e) holding {:exit :out :err}."
-  [& args]
-  (let [[opts argv] (if (map? (first args)) [(first args) (rest args)] [{} args])
-        command (str/join " " (map quote-arg argv))
+(defn sh-command
+  "The shell command line `sh` sends for `opts` and `argv`. Stdin comes from
+  :in, a string given verbatim, or :in-file, a path."
+  [opts argv]
+  (let [command (str/join " " (map quote-arg argv))
         command (if (seq (:env opts))
                   (str (str/join " " (for [[k v] (:env opts)] (str (name k) "=" (quote-arg v))))
                        " " command)
                   command)
-        command (if (:dir opts) (str "cd " (quote-arg (:dir opts)) " && " command) command)
-        d (samizdat.bridge/call-data "shell" {:command command})]
+        command (cond
+                  ;; One line, so the policy reads it as one argument: printf %b turns the
+                  ;; escapes back into the text.
+                  (contains? opts :in) (str "printf %b "
+                                            (quote-arg (-> (str (:in opts))
+                                                           (str/replace "\\" "\\\\")
+                                                           (str/replace "\n" "\\n")))
+                                            " | " command)
+                  (:in-file opts) (str command " < " (quote-arg (:in-file opts)))
+                  :else command)]
+    (if (:dir opts) (str "cd " (quote-arg (:dir opts)) " && " command) command)))
+
+(defn sh
+  "Run a program, argv-style: (sh \"make\" \"test\"). Options first:
+  (sh {:dir \"sub\" :env {\"PORT\" 8080}} \"npm\" \"start\"); stdin from
+  {:in \"text\"} or {:in-file \"tests/1.in\"}. Returns stdout; a non-zero
+  exit throws, (ex-data e) holding {:exit :out :err}."
+  [& args]
+  (let [[opts argv] (if (map? (first args)) [(first args) (rest args)] [{} args])
+        d (samizdat.bridge/call-data "shell" {:command (sh-command opts argv)})]
     (if (map? d) (:out d) d)))
 
 (defn sh*

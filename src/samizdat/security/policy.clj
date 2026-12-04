@@ -109,7 +109,10 @@
     benign   = >&N, >/dev/null, >>/dev/null — a redirection that writes
                nothing and runs nothing; must end at a word boundary, so
                `> /dev/nullx` is an ordinary write
-    redirect = < or >                    ; anything else, and it is opaque
+    redirect = <<, <>, <& or >           ; a heredoc, a write, a dup: opaque
+    input    = a lone <                  ; stdin from a file: runs nothing,
+                                         ; writes nothing (outside-reads
+                                         ; judges what it shows)
     sep      = ; | & or a newline
     plain    = a run of anything else
 
@@ -120,12 +123,15 @@
   {:command  (c/cat (c/nt :seg) (c/star (c/cat (c/nt :sep) (c/nt :seg))))
    :seg      (c/star (c/nt :item))
    :item     (c/hide-tag (c/ord (c/nt :squote) (c/nt :dquote) (c/nt :escape)
-                                (c/nt :benign) (c/nt :redirect) (c/nt :plain)))
+                                (c/nt :benign) (c/nt :redirect) (c/nt :input) (c/nt :plain)))
    :squote   (c/hide-tag (c/regexp #"'[^']*'"))
    :dquote   (c/hide-tag (c/regexp #"(?s)\"(?:[^\"\\]|\\.)*\""))
    :escape   (c/hide-tag (c/regexp #"(?s)\\.|\\$"))
    :benign   (c/hide-tag (c/regexp #"(?:>&[0-9]+|>>?[ \t]*/dev/null)(?![A-Za-z0-9_./-])"))
-   :redirect (c/regexp #"[<>]")
+   ;; `python3 solution.py < tests/1.in` was opaque, so a granted python3
+   ;; could not run its own sample (eval run, 2026-12-03).
+   :redirect (c/regexp #"<<|<>|<&|>")
+   :input    (c/hide-tag (c/regexp #"<"))
    :sep      (c/regexp #"[;|&\n]")
    :plain    (c/hide-tag (c/regexp #"[^;|&\n<>'\"\\]+"))})
 
@@ -140,7 +146,9 @@
 (defn shell-split
   "A command string's shell STRUCTURE: the statement segments (split at an
   unquoted `;`, `|`, `&` or newline), WHICH of those separators it actually
-  saw, and whether an unquoted redirection (`<` or `>`) appears anywhere.
+  saw, and whether an unquoted redirection that can hide or write anything
+  (`>`, `<<`, `<>`, `<&`) appears anywhere. A lone `<` reads stdin from a
+  file and is not one.
 
   The separator set is reported because they are not equally dangerous. A
   `|` feeds one allowed command into the next and runs nothing an allow rule
@@ -319,7 +327,7 @@
   party it constrains (the same reasoning as `protected-paths`). A human
   widens it with a grant (samizdat.store.grants)."
   [;; read-only inspection
-   ["ls **" :allow] ["cd **" :allow] ["pwd" :allow] ["echo **" :allow]
+   ["ls **" :allow] ["cd **" :allow] ["pwd" :allow] ["echo **" :allow] ["printf **" :allow]
    ["which **" :allow] ["type **" :allow] ["cat **" :allow] ["head **" :allow]
    ["tail **" :allow] ["wc **" :allow] ["sort **" :allow] ["uniq **" :allow]
    ["cut **" :allow] ["diff **" :allow] ["grep **" :allow] ["rg **" :allow]
@@ -952,7 +960,7 @@
                                                        (str/join ", ") not-empty)
                                   :note note :unanswered timed-out})
                   (prompt/render "shell-refused"
-                               {:command command :head head :complex? complex?
+                               {:command command :head head :complex complex?
                                 :irreversible (some-> (:irreversible decided) :label name)
                                 :outside (some->> (:outside decided)
                                                   (map #(str "`" % "`"))
@@ -1292,7 +1300,12 @@
             (some #(re-find % raw) complex-markers)
             (some #{"cd" "pushd"} heads))
       []
-      (vec (mapcat #(segment-reads (exec-prefix-stripped %)) segments)))))
+      (->> segments
+           (mapcat #(segment-reads (exec-prefix-stripped %)))
+           ;; `cat < f` reads f: the `<` is not a file
+           (map #(str/replace-first % #"^<" ""))
+           (remove str/blank?)
+           vec))))
 
 (defn- without-heredocs
   "`command` with each heredoc's body removed, so the lines a program reads on
@@ -1420,7 +1433,9 @@
       (->> segments
            (mapcat (fn [seg]
                      (let [[h & args] (words (exec-prefix-stripped seg))]
-                       (when-not (contains? non-reading-heads h) args))))
+                       ;; `<f` is a read of f, spaced or not
+                       (when-not (contains? non-reading-heads h)
+                         (remove str/blank? (map #(str/replace-first % #"^<" "") args))))))
            (keep #(path-like % home))
            (map (fn [p] (canonical (if (str/starts-with? p "/") p (str (or root ".") "/" p)))))
            (filter #(.exists (java.io.File. ^String %)))

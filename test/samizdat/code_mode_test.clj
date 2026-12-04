@@ -5,7 +5,8 @@
   "The code-mode helpers (karamazov-6p51.4), installed in a real project
   image with the eval bridge and called from a branch's session: reads run in
   the image, `sh` and `spit` go through the bridge and come back as data."
-  (:require [clojure.string :as str]
+  (:require [clojure.java.shell]
+            [clojure.string :as str]
             [clojure.test :refer [deftest testing is]]
             [jolt.fs :as fs]
             [jolt.process :as process]
@@ -278,3 +279,16 @@
     (is (= "test_edge FAILED\nE  assert 1 == 2" (first-error run 1)))
     (is (= "error: x\nnext" (first-error {:out "ok\nerror: x\nnext\nmore" :err ""} 1)) "sh*'s result map")
     (is (nil? (first-error "all fine")))))
+
+(deftest sh-can-feed-a-program-its-stdin
+  ;; karamazov-bpf5: sh quoted every argument, so `<` was literal and a run
+  ;; against a sample input needed a python3 -c workaround.
+  (let [cmd (helper-fns '#{quote-arg sh-command})
+        run (fn [opts & argv] (:out (clojure.java.shell/sh "bash" "-c" ((cmd 'sh-command) opts argv))))
+        f (str (fs/create-temp-file {:prefix "stdin" :suffix ".in"}))]
+    (clojure.core/spit f "from a file\n")
+    (is (= "a 'quoted' line\nand $HOME\n" (run {:in "a 'quoted' line\nand $HOME\n"} "cat")) "text, verbatim")
+    (is (= "no newline" (run {:in "no newline"} "cat")) "with no newline added")
+    (is (= "" (run {:in ""} "cat")))
+    (is (= "from a file\n" (run {:in-file f} "cat")))
+    (is (= "x\n" (run {} "echo" "x")) "and without either, as before")))
