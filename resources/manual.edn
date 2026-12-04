@@ -196,6 +196,11 @@
    {:name samizdat.agent.files/glob-project
     :summary "Every project file whose PATH matches a glob, sorted, relative to the root — `**/*.clj`, `deps.edn`, `test/**/*_test.clj`. Not limited to Clojure sources the way grep-project is: matching a name costs nothing, and a model looking for a png or a markdown file is asking a reasonable question a source-only glob would answer with silence. Hidden directories are skipped, so cache and VCS noise never matches. `:paths` scopes it. This is the find-by-name half of search; `grep-project` is the find-by-content half."}
 
+   {:name samizdat.agent.files/delete-file
+    :summary "The delete_file tool, and what code mode's `rm` calls: deletes a file, or an empty directory, under the root only when it can be had back — the run's starting baseline holds it, or the run created it — and says how to restore it. Anything older that git cannot give back is refused and left, as are the run config, .samizdat/ and the files that confine the agent."}
+   {:name samizdat.agent.gitdiff/recoverable
+    :summary "How a root-relative path could be had back if deleted now: :baseline when the run's starting whole-tree commit holds it, :created when it is absent there and not ignored (the run made it), nil otherwise."}
+
    {:name samizdat.agent.files/reference-roots
     :summary "The READ-ONLY roots a project declared beside its own (.samizdat/config.edn :run :reference-paths). read_file and grep resolve against them; writes stay confined to the root."}
    {:name samizdat.config/file-config

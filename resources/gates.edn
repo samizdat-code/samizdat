@@ -4359,7 +4359,7 @@
  :eval-bridge
  {:value {:enabled? true
           :tools #{"read_file" "read_digest" "grep" "glob" "lsp" "doc" "recall"
-                   "write_file" "edit_file" "patch" "shell" "run_check" "mcp"}
+                   "write_file" "edit_file" "patch" "delete_file" "shell" "run_check" "mcp"}
           :cells? true
           ;; An eval with the bridge on may run a build through tool/shell, so its own
           ;; default deadline is this rather than the REPL's 10 s.

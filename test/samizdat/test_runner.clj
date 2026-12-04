@@ -152,6 +152,7 @@
             [samizdat.orient-test]
             [samizdat.instructions-test]
             [samizdat.memory-links-test]
+            [samizdat.delete-file-test]
             [samizdat.exposure-test]
             [samizdat.outline-test]
             [samizdat.hashline-test]
@@ -527,6 +528,7 @@
     samizdat.orient-test
     samizdat.instructions-test
     samizdat.memory-links-test
+    samizdat.delete-file-test
     samizdat.exposure-test
     samizdat.outline-test
     samizdat.hashline-test

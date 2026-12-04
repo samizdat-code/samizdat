@@ -243,10 +243,20 @@
 (defn mv [a b] (sh "mv" "-f" a b) nil)
 (defn cp [a b] (sh "cp" "-rf" a b) nil)
 (defn rm
-  "Delete files; (rm {:r true} dir) deletes a directory tree."
+  "Delete files through delete_file, which removes only what can be had back
+  (the run's starting state holds it, or this run made it) and throws on
+  anything else. (rm {:r true} dir) deletes the files under dir, deepest
+  first, then the emptied directories. A path that is not there is skipped."
   [& args]
-  (let [[opts ps] (if (map? (first args)) [(first args) (rest args)] [{} args])]
-    (apply sh "rm" (if (:r opts) "-rf" "-f") ps)
+  (let [[opts ps] (if (map? (first args)) [(first args) (rest args)] [{} args])
+        del (fn [p] (samizdat.bridge/call "delete_file" {:path (str p)}))]
+    (doseq [p ps
+            :let [f (file p)]
+            :when (.exists f)]
+      (if (and (:r opts) (.isDirectory f))
+        (doseq [x (sort-by #(- (count (str %))) (file-seq f))]
+          (del (str x)))
+        (del p)))
     nil))
 
 ;; --- background processes (karamazov-6p51.6) ----------------------------------

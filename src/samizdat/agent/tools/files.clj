@@ -188,6 +188,10 @@
   ;; harness's judgement to make. See samizdat.agent.files/stale-note.
   (-> (files/write-file ctx) (files/with-stale ctx) (with-userspace-check ctx) (with-load-check ctx)))
 
+(defmethod base/run-tool "delete_file" [ctx]
+  ;; Only what can be had back (files/delete-file); code mode's `rm` lands here.
+  (files/delete-file ctx))
+
 (defmethod base/run-tool "edit_file" [ctx]
   (-> (files/edit-file ctx) (files/with-stale ctx) (with-userspace-check ctx) (with-load-check ctx)))
 
