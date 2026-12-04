@@ -1,0 +1,125 @@
+;; samizdat - a self-hosting agentic harness
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
+(ns samizdat.memory-links-test
+  "Memories linked to the file a branch reads (karamazov-81fp): the ones
+  that name the file or a file it imports, appended to the read once per
+  branch, so a memory the model would not think to search for comes to it."
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [jolt.fs :as fs]
+            [mycelium.cell :as cell]
+            [samizdat.agent.gates]
+            [samizdat.agent.loop]
+            [samizdat.cells :as cells]
+            [samizdat.memory.links :as links]
+            [samizdat.store.db :as db]
+            [samizdat.store.knowledge :as knowledge]))
+
+(defn- tree []
+  (let [dir (str (fs/create-temp-dir))]
+    (doseq [d ["src/app" "tests" "ledger/db"]] (fs/create-dirs (fs/path dir d)))
+    (fs/spit (fs/path dir "deps.edn") "{:paths [\"src\"]}")
+    (fs/spit (fs/path dir "src/app/core.clj")
+             "(ns app.core\n  (:require [app.db :as db]\n            [clojure.string :as str]\n            app.util))\n(defn run [] (db/q))\n")
+    (fs/spit (fs/path dir "src/app/db.clj") "(ns app.db)\n(defn q [] 1)\n")
+    (fs/spit (fs/path dir "src/app/util.clj") "(ns app.util)\n")
+    (fs/spit (fs/path dir "ledger/__init__.py") "")
+    (fs/spit (fs/path dir "ledger/fx.py") "from ledger.db import session\nimport ledger.missing\n")
+    (fs/spit (fs/path dir "ledger/db/session.py") "import sqlite3\n")
+    (fs/spit (fs/path dir "tests/test_db.py") "import time\nfrom ledger.db.session import shared_db\nfrom ledger import fx\n")
+    dir))
+
+(deftest a-file-s-imports-resolve-to-files-in-the-project
+  (let [dir (tree)]
+    (testing "Clojure requires, through the source paths deps.edn declares"
+      (is (= #{"src/app/db.clj" "src/app/util.clj"} (set (links/imports dir "src/app/core.clj")))
+          "clojure.string is not in the project, so it is not a link"))
+    (testing "Python imports, as modules or as names from a package"
+      (is (= #{"ledger/db/session.py" "ledger/fx.py"} (set (links/imports dir "tests/test_db.py"))))
+      (is (= #{"ledger/db/session.py"} (set (links/imports dir "ledger/fx.py")))
+          "`from ledger.db import session` is the module ledger/db/session.py; a module that does not exist is dropped"))
+    (testing "a file that cannot be read, or another language, links to nothing"
+      (is (empty? (links/imports dir "nope.clj")))
+      (is (empty? (links/imports dir "deps.edn"))))))
+
+(deftest memories-that-name-the-file-or-what-it-imports-are-linked
+  (let [dir (tree)
+        mems [{:id "k-1" :content "src/app/db.clj opens one connection per call."}
+              {:id "k-2" :content "app.core/run is the entry point."}
+              {:id "k-3" :content "Nothing to do with these files."}
+              {:id "k-4" :content "In app.util keep helpers pure." :pattern_key "cmd-works:x"}
+              {:id "k-5" :content "src/app/core.clj was split in May."}]]
+    (is (= ["k-5" "k-2" "k-1"]
+           (mapv :id (links/linked mems dir "src/app/core.clj" {:depth 1 :skip-pattern-prefixes ["cmd-works:"]})))
+        "the file's own memories first (by path, then by namespace), then the imports'; skipped patterns are left out")
+    (is (= ["k-5" "k-2"] (mapv :id (links/linked mems dir "src/app/core.clj" {:depth 0})))
+        "depth 0 is the file alone")
+    (is (= ["k-1"] (mapv :id (links/linked mems dir "src/app/db.clj" {:depth 1}))))
+    (testing "a namespace named as part of a longer one is not a mention"
+      (is (empty? (links/linked [{:id "k-9" :content "app.dbx is unrelated"}] dir "src/app/db.clj" {:depth 0}))))))
+
+(def ^:private gate-on (atom true))
+
+(deftest the-files-a-call-read-come-from-every-way-of-reading-one
+  (let [dir (tree)
+        p {:path-args ["path"] :shell-readers ["cat" "head" "sed"] :eval-readers ["cat" "slurp"]}
+        reads #(links/read-paths dir % p)]
+    (is (= ["src/app/core.clj"] (reads {:name "read_file" :args {:path "./src/app/core.clj"}})))
+    (is (empty? (reads {:name "read_file" :args {:path "missing.clj"}})) "only files that exist")
+    (testing "a shell command's reader arguments, across a chain and after a cd"
+      (is (= ["ledger/fx.py" "tests/test_db.py" "src/app/db.clj" "ledger/db/session.py"]
+             (reads {:name "shell"
+                     :args {:command "cat ledger/fx.py; echo ---; head -n 5 tests/test_db.py && sed -n '1,9p' src/app/db.clj | cat; cd ledger && cat db/session.py"}})))
+      (is (empty? (reads {:name "shell" :args {:command "python3 tests/test_db.py; ls src"}}))
+          "running or listing a file is not reading it"))
+    (testing "code-mode reads by a literal path"
+      (is (= ["src/app/core.clj" "ledger/fx.py"]
+             (reads {:name "eval" :args {:code "(do (cat \"src/app/core.clj\") (slurp \"ledger/fx.py\") (cat x))"}}))))))
+
+(defn- dispatch* [ctx branch parsed result]
+  (with-redefs [samizdat.agent.loop/tool-step
+                (fn [_ctx b _turn _parsed] {:branch b :result result :tool (:name parsed)})
+                samizdat.agent.gates/threshold
+                (let [real samizdat.agent.gates/threshold]
+                  (fn [k & more]
+                    (if (= k :memory-links) (assoc (real k) :enabled? @gate-on) (apply real k more))))]
+    ((:handler (cell/get-cell! :tool/dispatch))
+     ctx {:branch branch :turn 3 :parsed parsed})))
+
+(defn- dispatch [ctx branch path result]
+  (dispatch* ctx branch {:name "read_file" :args {:path path}} result))
+
+(deftest a-read-carries-the-memories-linked-to-the-file-once-per-branch
+  (cells/load-cells!)
+  (let [dir (tree)
+        conn (db/open! ":memory:")
+        long (str "src/app/db.clj keeps ONE connection for the whole process; " (apply str (repeat 500 "x")))
+        _ (knowledge/remember! conn {:content long :kind "semantic"})
+        _ (knowledge/remember! conn {:content "Unrelated: the README is stale." :kind "semantic"})
+        ctx {:root dir :conn conn}
+        ok {:result "1 (ns app.core ...)" :category :neutral}
+        once (dispatch ctx {:id "B1" :messages []} "src/app/core.clj" ok)
+        text (str (get-in once [:result :result]))]
+    (is (str/includes? text "1 (ns app.core ...)") "the read itself is untouched")
+    (is (str/includes? text "src/app/db.clj keeps ONE connection") "the imported file's memory follows it")
+    (is (not (str/includes? text "README")) "a memory about neither file does not")
+    (is (str/includes? text "…") "a long memory is cut; recall {id} has the rest")
+    (testing "the same memory is not shown to the branch twice"
+      (let [again (dispatch ctx (:branch once) "src/app/db.clj" ok)]
+        (is (= "1 (ns app.core ...)" (str (get-in again [:result :result]))))))
+    (testing "a failed read gets nothing"
+      (let [failed (dispatch ctx {:id "B2" :messages []} "src/app/core.clj" {:result "No such file" :category :failure})]
+        (is (= "No such file" (get-in failed [:result :result])))))
+    (testing "and with the gate off, nothing is added"
+      (reset! gate-on false)
+      (try (is (= ok (:result (dispatch ctx {:id "B3" :messages []} "src/app/core.clj" ok))))
+           (finally (reset! gate-on true))))
+    (testing "a batch of reads, and a read through shell, count too"
+      (let [batched (assoc ok :batched-calls [{:tool "read_file" :args {:path "src/app/util.clj"}}
+                                               {:tool "shell" :args {:command "cat src/app/db.clj"}}])
+            r (dispatch* ctx {:id "B5" :messages []} {:name "grep" :args {:pattern "x"}} batched)]
+        (is (str/includes? (str (get-in r [:result :result])) "keeps ONE connection"))))
+    (testing "an absolute path under the root links the same file"
+      (let [abs (dispatch ctx {:id "B4" :messages []} (str (.getCanonicalPath (java.io.File. dir)) "/src/app/core.clj") ok)]
+        (is (str/includes? (str (get-in abs [:result :result])) "keeps ONE connection"))))))

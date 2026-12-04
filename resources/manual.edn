@@ -592,6 +592,15 @@
    {:name samizdat.agent.instructions/touched-paths
     :summary "The paths a parsed tool call names, by the argument names in gates.edn :instructions :path-args."}]}
 
+ {:group "Memories linked to what a branch reads"
+  :entries
+  [{:name samizdat.memory.links/read-paths
+    :summary "The project files a call read: a file tool's path, the files a shell command hands to a reader (cat, head, sed …), the files eval code reads by a literal path. Readers in gates.edn :memory-links."}
+   {:name samizdat.memory.links/linked
+    :summary "The live memories naming a file, by path or by the namespace it declares, or naming a file it imports (Clojure requires, Python imports), nearest file first. With :memory-links :enabled? the :tool/dispatch cell appends them to the read, once per branch."}
+   {:name samizdat.memory.links/imports
+    :summary "The project files one file imports: a Clojure ns's requires under the declared source paths, or a Python file's imports under the root."}]}
+
  {:group "Reading and writing Clojure"
   :entries
   [{:name jolt-lsp.syntax/diagnose

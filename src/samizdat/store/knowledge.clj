@@ -483,6 +483,13 @@
   (or (:n (first (db/fetch conn ["SELECT COUNT(*) AS n FROM knowledge WHERE current = 1"])))
       0))
 
+(defn live
+  "The current memories, as the rows samizdat.memory.links matches against:
+  id, kind, content and pattern_key, oldest first."
+  [conn]
+  (vec (db/fetch conn ["SELECT id, kind, content, pattern_key FROM knowledge
+                        WHERE current = 1 ORDER BY created_at, id"])))
+
 (defn recall-status
   "Which KIND of nothing a recall found: `:hits`, `:no-match`, or `:empty`.
 

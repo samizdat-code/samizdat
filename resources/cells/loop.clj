@@ -26,8 +26,10 @@
             [samizdat.agent.revise :as revise]
             [samizdat.agent.roles :as roles]
             [samizdat.agent.state :as state]
+            [samizdat.memory.links :as links]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]
+            [samizdat.store.knowledge :as knowledge]
             [samizdat.store.runs :as runs]))
 
 ;; THE SHAPES. :input is what a cell REQUIRES upstream to have produced and
@@ -208,6 +210,45 @@
         (-> (reduce (fn [b f] (update b :messages conj (instr/pin-message f))) branch found)
             (assoc :instructions-seen seen))))))
 
+;; The read's linked memories ride its result, where the probe put them: the
+;; model is reading that file, and a separate turn before the result would read
+;; as unprompted. Not pinned: compaction may fold it like any read. Every call of
+;; the reply counts — a batch of reads arrives as one result — and a file read
+;; through shell or eval counts as much as one read with read_file.
+(defn- link-memories
+  "Append to a successful result the live memories about the files this
+  reply's calls read and the files they import, that this branch has not been
+  shown (gates.edn :memory-links)."
+  [{:keys [root conn]} parsed {:keys [branch result] :as out}]
+  (let [{:keys [enabled? tools clip-chars] max-n :max :as p} (gates/threshold :memory-links)
+        calls (concat (map (fn [o] {:name (:tool o) :args (:args o)}) (:batched-calls result))
+                      [parsed])
+        paths (when (and enabled? root conn
+                         (string? (:result result))
+                         (not (#{:failure :mechanics} (:category result))))
+                (->> calls
+                     (filter #(contains? (set tools) (str (:name %))))
+                     (mapcat #(links/read-paths root % p))
+                     distinct vec))
+        shown (set (:memory-links-seen branch))
+        fresh (when (seq paths)
+                (let [mems (knowledge/live conn)]
+                  (->> paths
+                       (mapcat #(links/linked mems root % p))
+                       (reduce (fn [acc m] (if (some #(= (:id m) (:id %)) acc) acc (conj acc m))) [])
+                       (remove #(shown (:id %)))
+                       (take max-n))))]
+    (if (empty? fresh)
+      out
+      (let [clip (fn [s] (let [s (str/replace (str s) #"\s+" " ")]
+                           (if (> (count s) clip-chars) (str (subs s 0 clip-chars) "…") s)))
+            text (prompt/render "memory-links"
+                                {:paths (str/join ", " paths)
+                                 :lines (mapv #(str (:id %) " [" (:kind %) "] " (clip (:content %))) fresh)})]
+        (-> out
+            (update-in [:result :result] str "\n\n" (str/trim text))
+            (update :branch assoc :memory-links-seen (into shown (map :id fresh))))))))
+
 (defn- fold-closed-task
   "Fold the task this call closed down to one line, when its span is long
   enough to be worth the cache rewrite (gates.edn :task-fold). Only a close of
@@ -243,7 +284,8 @@
 (cell/defcell :tool/dispatch
   {:doc "Phase policy first, then the tool, then the branch bookkeeping the
         outcome demands (outcome counters, artifact banking, repeat-failure
-        escalation), then the fold of a task the call closed, then the
+        escalation), then the memories linked to a file it read (gates.edn
+        :memory-links), then the fold of a task the call closed, then the
         instruction file of any directory the call reached for the first
         time."
    :effects [:db :fs :proc :net]
@@ -251,7 +293,7 @@
    :input  [:map [:branch :map] [:turn :int] [:parsed :any]]
    :output [:map [:branch :map] [:result :any] [:tool :any]]}
   (fn [ctx {:keys [branch turn parsed] :as data}]
-    (let [out (turn/tool-step ctx branch turn parsed)]
+    (let [out (link-memories ctx parsed (turn/tool-step ctx branch turn parsed))]
       (merge data (update out :branch
                           #(->> %
                                 (fold-closed-task ctx parsed branch)

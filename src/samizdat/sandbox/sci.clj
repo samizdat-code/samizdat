@@ -169,6 +169,12 @@
     {:vars [ab complete-fn log-probe! of-branch prepare trampoline]
      :effects #{:net :db}}
 
+    ;; Which memories are about a file: reads the file and the ones it
+    ;; imports, nothing else (karamazov-81fp).
+    samizdat.memory.links
+    {:vars [linked read-paths]
+     :effects #{:fs}}
+
     ;; Which instruction files a branch owes a read. Pure over the branch.
     samizdat.agent.instructions
     {:vars [pending pin-message touched-paths]}
@@ -347,7 +353,7 @@
 
     ;; The project's lessons: read, and recording one.
     samizdat.store.knowledge
-    {:vars [graduation-candidates past-steers remember! standing with-provenance]
+    {:vars [graduation-candidates live past-steers remember! standing with-provenance]
      :effects #{:db}}
 
     ;; Open papercuts, for the supervisor's brief (karamazov-05z0.5).
