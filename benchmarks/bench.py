@@ -253,6 +253,13 @@ def samizdat_trial(d):
             "commands": [r[0] or "" for r in c.execute("select args from turns where tool_name in ('shell','eval')")]}
 
 
+def refused(tools):
+    """Whether the provider refused most of a trial's model calls (a quota or an
+    outage), so its score says nothing about the model or the harness."""
+    errors = tools["__provider_error__"]
+    return errors > 0 and errors * 2 >= sum(tools.values())
+
+
 def trial(d):
     r = json.loads((d / "result.json").read_text())
     ae, a = r.get("agent_execution") or {}, r.get("agent_result") or {}
@@ -275,6 +282,7 @@ def trial(d):
             t["tokens"] = (a["n_input_tokens"] - cached, cached, a.get("n_output_tokens") or 0)
     t["cost"] = sum(n * x for n, x in zip(t["tokens"], RATES)) if t["tokens"] else None
     t["hung"] = t["stuck"] >= HANG_SECS
+    t["refused"] = refused(t["tools"])
     return t
 
 
@@ -328,17 +336,19 @@ def report(args):
                 s += " (" + ", ".join(f"{100 * (t['score'] or 0):.0f}" for t in ts) + ")"
             if any(t["hung"] and not t["score"] for t in ts):
                 s += " hung"
+            if any(t["refused"] for t in ts):
+                s += f" ({sum(t['refused'] for t in ts)} refused)"
             cells.append(s)
         print(f"| {task} | " + " | ".join(cells) + " |")
     print()
     # Task means, so a task with more hidden tests does not outweigh the others.
-    usable = lambda ts: [t for t in ts if not (t["hung"] and not t["score"])]
+    usable = lambda ts: [t for t in ts if not (t["hung"] and not t["score"]) and not t["refused"]]
     shared = [t for t in tasks if all(per[n].get(t) for n in names)]
     clean = [t for t in shared if all(usable(per[n][t]) for n in names)]
     print("| | " + " | ".join(names) + " |\n|---|" + "---|" * len(names))
     row = lambda label, f: print(f"| {label} | " + " | ".join(str(f(n)) for n in names) + " |")
     row(f"Mean score, {len(shared)} shared tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in per[n][k]) for k in shared)))
-    row(f"Mean without zero-score hangs, {len(clean)} tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in usable(per[n][k])) for k in clean)))
+    row(f"Mean without zero-score hangs or provider refusals, {len(clean)} tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in usable(per[n][k])) for k in clean)))
     row("Tests passed", lambda n: f"{sum(t['passed'] for t in arms[n])} / {sum(t['total'] for t in arms[n])}")
     if len(names) == 2:
         a, b = names
@@ -350,6 +360,7 @@ def report(args):
     row("Trials", lambda n: len(arms[n]))
     row("Trials cut off by the limit", lambda n: sum(t["exception"] == "AgentTimeoutError" for t in arms[n]))
     row("Trials with a hung call", lambda n: sum(t["hung"] for t in arms[n]))
+    row("Trials the provider refused", lambda n: sum(t["refused"] for t in arms[n]))
     row("Mean seconds", lambda n: round(mean(t["secs"] or 0 for t in arms[n])))
     row("Mean Clojure lines", lambda n: round(mean(t["clj"] for t in arms[n])))
     row("Cost at list rates, USD", lambda n: f"{sum(t['cost'] or 0 for t in arms[n]):.2f}")

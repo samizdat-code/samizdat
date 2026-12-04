@@ -31,5 +31,16 @@ class MemoryReplay(unittest.TestCase):
         self.assertEqual(0, bench.delivered(self.trial([])))
 
 
+class ProviderRefusal(unittest.TestCase):
+    # fh3/mb, 2026-12-04: GLM's 5-hour cap refused every call of a third of the
+    # trials, which then scored 0 as if the model had failed the task.
+    def test_a_trial_the_provider_refused_is_not_a_model_result(self):
+        from collections import Counter
+        self.assertTrue(bench.refused(Counter({"__provider_error__": 300})))
+        self.assertTrue(bench.refused(Counter({"__provider_error__": 117, "eval": 30, "write_file": 4})))
+        self.assertFalse(bench.refused(Counter({"__provider_error__": 2, "eval": 40})))
+        self.assertFalse(bench.refused(Counter()))
+
+
 if __name__ == "__main__":
     unittest.main()
