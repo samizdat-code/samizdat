@@ -42,5 +42,26 @@ class ProviderRefusal(unittest.TestCase):
         self.assertFalse(bench.refused(Counter()))
 
 
+class NoStart(unittest.TestCase):
+    # mb2, 2026-12-04: setup (apt-get, the bundle) runs 4-6 min against harbor's
+    # 360 s, and six trials whose agent never ran were averaged in as 0.
+    def test_a_trial_whose_agent_never_started_is_not_a_result(self):
+        self.assertTrue(bench.never_started("AgentSetupTimeoutError"))
+        self.assertTrue(bench.never_started("EnvironmentStartTimeoutError"))
+        self.assertFalse(bench.never_started("AgentTimeoutError"))
+        self.assertFalse(bench.never_started(None))
+
+    def test_an_empty_store_reads_as_no_activity(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "agent").mkdir()
+        (d / "agent/samizdat.sqlite3").write_bytes(b"")
+        self.assertEqual({}, dict(bench.samizdat_trial(d)["tools"]))
+
+    def test_setup_gets_more_than_harbors_default(self):
+        cmd = bench.harbor_cmd("x", "samizdat", bench.argparse.Namespace(
+            provider="glm", effort=None, window=None, acceptance_build=False, concurrent=1, attempts=1, tasks=None))
+        self.assertIn("--agent-setup-timeout-multiplier", cmd)
+
+
 if __name__ == "__main__":
     unittest.main()

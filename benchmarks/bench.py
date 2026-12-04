@@ -113,7 +113,10 @@ def harbor_cmd(name, arm, args):
     if args.acceptance_build and arm in SAMIZDAT_ARMS:
         extra = extra + ["--ak", f"acceptance={BUILD_ACCEPTANCE}"]
     cmd = ["harbor", "run", "-p", str(TASKS), *ARMS[arm], *extra, "-n", str(args.concurrent), "-k", str(args.attempts),
-           "-o", str(JOBS), "--job-name", f"{name}-{arm}", "-y"]
+           "-o", str(JOBS), "--job-name", f"{name}-{arm}", "-y",
+           # Setup (apt-get, the bundle upload) takes 4-6 min on this host against
+           # harbor's 360 s, and a trial over it never runs the agent at all.
+           "--agent-setup-timeout-multiplier", "3"]
     for t in args.tasks or []:
         cmd += ["-i", t]
     return cmd
@@ -240,6 +243,9 @@ def pi_trial(d, secs):
 
 def samizdat_trial(d):
     c = sqlite3.connect(d / "agent/samizdat.sqlite3")
+    if not c.execute("select 1 from sqlite_master where name='turns'").fetchone():
+        # The agent never ran (a setup timeout leaves the store empty).
+        return {"tokens": None, "parts": Counter(), "tools": Counter(), "gates": Counter(), "commands": []}
     hit, miss, cout = c.execute("select sum(cache_hit_tokens),sum(cache_miss_tokens),sum(completion_tokens) from turns").fetchone()
     parts = Counter()
     for (data,) in c.execute("select data from events where kind='context-block' and branch_id!='SUP'"):
@@ -258,6 +264,11 @@ def refused(tools):
     outage), so its score says nothing about the model or the harness."""
     errors = tools["__provider_error__"]
     return errors > 0 and errors * 2 >= sum(tools.values())
+
+
+def never_started(exception):
+    """Whether a trial failed before its agent ran: setup or the environment."""
+    return bool(exception) and exception.startswith(("AgentSetup", "Environment"))
 
 
 def trial(d):
@@ -283,6 +294,7 @@ def trial(d):
     t["cost"] = sum(n * x for n, x in zip(t["tokens"], RATES)) if t["tokens"] else None
     t["hung"] = t["stuck"] >= HANG_SECS
     t["refused"] = refused(t["tools"])
+    t["void"] = t["refused"] or never_started(t["exception"])
     return t
 
 
@@ -338,17 +350,19 @@ def report(args):
                 s += " hung"
             if any(t["refused"] for t in ts):
                 s += f" ({sum(t['refused'] for t in ts)} refused)"
+            if any(never_started(t["exception"]) for t in ts):
+                s += f" ({sum(never_started(t['exception']) for t in ts)} never started)"
             cells.append(s)
         print(f"| {task} | " + " | ".join(cells) + " |")
     print()
     # Task means, so a task with more hidden tests does not outweigh the others.
-    usable = lambda ts: [t for t in ts if not (t["hung"] and not t["score"]) and not t["refused"]]
+    usable = lambda ts: [t for t in ts if not (t["hung"] and not t["score"]) and not t["void"]]
     shared = [t for t in tasks if all(per[n].get(t) for n in names)]
     clean = [t for t in shared if all(usable(per[n][t]) for n in names)]
     print("| | " + " | ".join(names) + " |\n|---|" + "---|" * len(names))
     row = lambda label, f: print(f"| {label} | " + " | ".join(str(f(n)) for n in names) + " |")
     row(f"Mean score, {len(shared)} shared tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in per[n][k]) for k in shared)))
-    row(f"Mean without zero-score hangs or provider refusals, {len(clean)} tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in usable(per[n][k])) for k in clean)))
+    row(f"Mean without hangs, refusals or no-starts, {len(clean)} tasks", lambda n: pct(mean(mean(t["score"] or 0 for t in usable(per[n][k])) for k in clean)))
     row("Tests passed", lambda n: f"{sum(t['passed'] for t in arms[n])} / {sum(t['total'] for t in arms[n])}")
     if len(names) == 2:
         a, b = names
@@ -361,6 +375,7 @@ def report(args):
     row("Trials cut off by the limit", lambda n: sum(t["exception"] == "AgentTimeoutError" for t in arms[n]))
     row("Trials with a hung call", lambda n: sum(t["hung"] for t in arms[n]))
     row("Trials the provider refused", lambda n: sum(t["refused"] for t in arms[n]))
+    row("Trials whose agent never started", lambda n: sum(never_started(t["exception"]) for t in arms[n]))
     row("Mean seconds", lambda n: round(mean(t["secs"] or 0 for t in arms[n])))
     row("Mean Clojure lines", lambda n: round(mean(t["clj"] for t in arms[n])))
     row("Cost at list rates, USD", lambda n: f"{sum(t['cost'] or 0 for t in arms[n]):.2f}")
