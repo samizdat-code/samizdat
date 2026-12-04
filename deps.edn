@@ -191,8 +191,8 @@
         ;; sleep and timeout never fire and no eval budget holds.
         jlt-commons/ebb
         {:git/url "https://github.com/jlt-commons/ebb"
-         :git/tag "v0.1.5"
-         :git/sha "6bfa3dba7190b991a925cf7fa6ed1a592b5bc860"}
+         :git/tag "v0.1.6"
+         :git/sha "99c054bc6c7d093680820f4cc1c29f26388e00b6"}
 
         ;; SCI: cells and the policy tables' :when forms are evaluated in an
         ;; SCI context that sees only the allowlist in samizdat.sandbox.sci,
