@@ -1039,6 +1039,34 @@
    {:extends :lean
     :terse-reasoning? true}
 
+   ;; Freehand (arXiv 2612.02442, microsoft/FreeHand): a descriptive prompt of
+   ;; about 200 words that prescribes no method, one tool, no steering, no
+   ;; supervisor, and done taken at its word. It scored highest on five benchmarks
+   ;; with frontier models and lower than first-party harnesses with weaker ones.
+   ;; Arms to measure on GLM, not defaults: :freehand works through the shell,
+   ;; :freehand-repl through eval with the shell as functions inside it.
+   :freehand
+   {:phase-rules #{:outside-role-surface}
+    :gates #{}
+    :context-block? false
+    :system-prompt "system-freehand"
+    :lenient-done? true
+    :done-rungs #{:answer-exists}
+    :oversight? false}
+
+   :freehand-repl
+   {:extends :freehand
+    :system-prompt "system-freehand-repl"
+    :no-shell? true}
+
+   ;; fh1: GLM in both freehand arms never wrote compile.sh on csview in 30
+   ;; minutes; lean wrote it after time-whole-running fired. The clock and the
+   ;; turn cap are the only steering this one keeps.
+   :freehand-repl-clock
+   {:extends :freehand-repl
+    :gates #{:last-call :plan-last-call :time-last-call :time-wind-down
+             :time-nothing-written :time-whole-running :wind-down :plan-wind-down}}
+
    :lean-repl
    {:phase-rules #{:outside-role-surface :planning-declares-a-plan :storm :storm-oscillation}
     :gates #{:last-call :plan-last-call :mechanics-streak :storm :time-last-call :time-wind-down

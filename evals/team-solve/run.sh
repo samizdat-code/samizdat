@@ -4,7 +4,7 @@
 # and append one row to results.jsonl.
 #
 # Usage: PORT=3991 ./run.sh <arm> <problem> [pass] [model]
-#   arm      loop | loop-noprolog | loop-prolog | team-solve | team-solve-noideate (or any
+#   arm      loop | style-<gates.edn style> | loop-noprolog | loop-prolog | loop-prolog-spec | team-solve | team-solve-noideate (or any
 #            manifest name)
 #   problem  directory under problems/, or under $PROBLEMS (faults/ for fixtures
 #            that test the supervisor, not the solve rate)
@@ -49,13 +49,31 @@ fi
 # The treatment for the prolog tool: the same loop with `prolog` among the
 # implementor's core tools, so its full doc is on the opening request instead
 # of one clipped line behind tool_search (eval mode shows only core docs).
-if [ "$arm" = loop-prolog ]; then
+if [ "$arm" = loop-prolog ] || [ "$arm" = loop-prolog-spec ]; then
   loop=loop
   sed 's/:core-tools #{"thesis" "plan" "done" "give_up" "task" "eval"/:core-tools #{"prolog" "thesis" "plan" "done" "give_up" "task" "eval"/' \
     "$repo/resources/roles.edn" > "$scratch/.samizdat/roles.edn"
   grep -q ':core-tools #{"prolog"' "$scratch/.samizdat/roles.edn" || { echo "loop-prolog: core-tools line not found" >&2; exit 1; }
 fi
-printf '{:roles {:default :%s}\n :run {:loop "%s"}}\n' "$model" "$loop" > "$scratch/.samizdat/config.edn"
+# loop-prolog-spec also asks for it: the system prompt (the solo loop agent's
+# frame; prompts/roles/implementor.md is read only by team members) says to
+# state a rule-defined task's rules in Prolog and check them on the samples
+# before writing the program.
+if [ "$arm" = loop-prolog-spec ]; then
+  mkdir -p "$scratch/.samizdat/prompts"
+  { cat "$repo/resources/prompts/system.md"; cat <<'SPEC'
+
+## Rules first, in Prolog
+
+When the task is defined by rules (who may do what, which rule wins, what is inherited, what order things go in, what counts as a subtype or a share), write those rules as Prolog with the `prolog` tool before you write the program. Encode one sample input as facts, query it, and compare the answers with the sample's expected output; fix the rules until they agree. Then write the program from the rules, and when its output on an input you made up looks doubtful, ask the Prolog rules for the same answer.
+SPEC
+  } > "$scratch/.samizdat/prompts/system.md"
+fi
+# The style arms: the solo loop under a gates.edn :styles entry (freehand,
+# freehand-repl, lean-repl, ...), named as style-<key>.
+style=
+case "$arm" in style-*) loop=loop; style=" :style :${arm#style-}" ;; esac
+printf '{:roles {:default :%s}\n :run {:loop "%s"%s}}\n' "$model" "$loop" "$style" > "$scratch/.samizdat/config.edn"
 # A fixture plants a fault in the project's own workflow before its first run.
 [ -x "$problems/$problem/plant.sh" ] && "$problems/$problem/plant.sh" "$repo" "$scratch"
 

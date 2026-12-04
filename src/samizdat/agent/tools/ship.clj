@@ -529,7 +529,10 @@
           (when ((:when rung) evidence)
             (let [m (:message rung)]
               {:name (:name rung) :message (if (fn? m) (m evidence) m)})))
-        (cond->> (ship-gates) (:advisory? evidence) (filter :advisory?))))
+        (cond->> (ship-gates)
+          (:advisory? evidence) (filter :advisory?)
+          ;; A style may name the only rungs it keeps (gates.edn :styles :done-rungs).
+          (:done-rungs evidence) (filter #(contains? (:done-rungs evidence) (:name %))))))
 
 (defn ship-gate-block
   "The first lexical ship rung that fires on this evidence, or nil. Pure —
@@ -822,6 +825,7 @@
                  :uncovered-numbers uncovered-numbers
                  :can-write? (roles/may-use? (:role branch) "write_file")
                  :advisory? advisory?
+                 :done-rungs (some-> (gates/style (:config ctx)) :done-rungs set)
                  :unaccounted-checklist (checklist/unaccounted items accounted)
                  :checklist-items items
                  :done-streak (state/done-streak branch)

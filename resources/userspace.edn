@@ -277,6 +277,8 @@
    :keep-working "prompts/keep-working.md"
    :keep-working-again "prompts/keep-working-again.md"
    :system-lean "prompts/system-lean.md"
+   :system-freehand "prompts/system-freehand.md"
+   :system-freehand-repl "prompts/system-freehand-repl.md"
    :check-before-done "prompts/check-before-done.md"
    :lean-limits "prompts/lean-limits.md"
    :lean-limits-deepseek "prompts/lean-limits-deepseek.md"

@@ -135,3 +135,51 @@
     (let [p (fn [c] (with-redefs [config/file-config (fn [& _] c)] (aloop/system-prompt-for :implementer)))]
       (is (str/includes? (p terse) "Think in short notes"))
       (is (not (str/includes? (p lean) "Think in short notes"))))))
+
+(deftest freehand-styles-leave-the-decisions-to-the-model
+  ;; Freehand (arXiv 2612.02442): a ~200-word descriptive prompt, one tool, no
+  ;; steering. Two arms here: the shell alone, and the REPL alone with code mode.
+  (let [p (fn [style] (with-redefs [config/file-config (fn [& _] {:run {:style style}})]
+                        (aloop/system-prompt-for :implementer)))
+        tools (fn [style] (set (map :name (toolspec/signatures (p style)))))]
+    (testing "the shell arm offers the shell and the way to finish"
+      (is (= #{"shell" "done" "give_up"} (tools :freehand)) (pr-str (tools :freehand))))
+    (testing "the REPL arm offers eval, with the shell as functions inside it"
+      (is (= #{"eval" "done" "give_up"} (tools :freehand-repl)) (pr-str (tools :freehand-repl)))
+      (is (str/includes? (p :freehand-repl) "(sh \"make\" \"test\")")))
+    (testing "the prompt describes the runtime and prescribes no method"
+      (doseq [s [:freehand :freehand-repl]]
+        (is (< (count (p s)) 6000) (str s " " (count (p s))))
+        (is (not (str/includes? (p s) "How to work")))
+        (is (str/includes? (p s) "<tool_result") "tool output is still data")))
+    (testing "no steering gate speaks, and only the role boundary holds"
+      (doseq [s [:freehand :freehand-repl]]
+        (is (= #{} (:gates (gates/style {:run {:style s}}))))
+        (is (= #{:outside-role-surface} (:phase-rules (gates/style {:run {:style s}}))))))))
+
+(deftest a-style-can-run-without-the-supervisor
+  (is (gates/oversight? lean) "lean keeps the supervisor")
+  (is (gates/oversight? {}) "so does the full loop")
+  (is (not (gates/oversight? {:run {:style :freehand}})))
+  (is (not (gates/oversight? {:run {:style :freehand-repl}}))))
+
+(deftest a-style-can-take-done-at-its-word
+  ;; Freehand ends the task when the model says it is done.
+  (let [{:keys [wind-down]} (gates/threshold :time-budget)
+        ev {:answer "done" :problem "p" :evidence [] :uncovered-numbers [] :advisory? true
+            :done-streak 0 :wind-down wind-down :keep-working "keep going"
+            :time-used (- wind-down 0.3) :unchecked-write? true}
+        rungs (:done-rungs (gates/style {:run {:style :freehand}}))]
+    (is (some? (#'ship/ship-gate-block ev)) "lean sends it back")
+    (is (nil? (#'ship/ship-gate-block (assoc ev :done-rungs rungs))))
+    (is (some? (#'ship/ship-gate-block (assoc ev :done-rungs rungs :answer ""))) "an answer is still owed")))
+
+(deftest freehand-with-a-clock-keeps-only-the-clock
+  ;; fh1: both freehand arms ran out the 30 minutes on csview without a
+  ;; compile.sh, where lean wrote one after its time-whole-running gate.
+  (let [s (gates/style {:run {:style :freehand-repl-clock}})]
+    (is (= "system-freehand-repl" (:system-prompt s)))
+    (is (false? (:oversight? s)))
+    (is (contains? (:gates s) :time-whole-running))
+    (is (every? #(re-find #"time|last-call|wind-down" (name %)) (:gates s))
+        (pr-str (:gates s)))))

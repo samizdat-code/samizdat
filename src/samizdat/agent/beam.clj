@@ -1063,9 +1063,9 @@
   The stream carries its branch across passes, which is what gives the
   supervisor one continuous memory of the run instead of a cold re-read every
   time (see cells/oversight.clj :oversight/reason)."
-  [{:keys [conn run-id llm-adapter] :as ctx}]
+  [{:keys [conn run-id llm-adapter config] :as ctx}]
   (let [p (lexicon/policy :oversight)]
-    (if-not (and conn run-id llm-adapter (:enabled? p))
+    (if-not (and conn run-id llm-adapter (:enabled? p) (gates/oversight? config))
       (constantly nil)
       (oversight/start!
        (assoc ctx :enabled? true

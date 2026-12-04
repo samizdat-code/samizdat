@@ -408,13 +408,21 @@
   sent, which system prompt frame is used and whether done asks only for an answer."
   [config]
   (when-let [k (get-in config [:run :style])]
-    (let [styles (threshold :styles)
-          s (get styles (keyword (name k)))]
-      ;; `:extends` names a style this one is merged over, one level, so a
-      ;; variant states only what differs.
-      (if-let [base (some->> (:extends s) name keyword (get styles))]
-        (merge base (dissoc s :extends))
-        s))))
+    (let [styles (threshold :styles)]
+      ;; `:extends` names a style this one is merged over, so a variant states
+      ;; only what differs; a chain resolves from its root, and a cycle stops
+      ;; at the first style seen twice.
+      (loop [s (get styles (keyword (name k))) seen #{(keyword (name k))}]
+        (let [b (some-> (:extends s) name keyword)]
+          (if (and s b (not (seen b)) (get styles b))
+            (recur (merge (get styles b) (dissoc s :extends)) (conj seen b))
+            (some-> s (dissoc :extends))))))))
+
+(defn oversight?
+  "Whether the run's style keeps the supervisor's stream. A style turns it off
+  with `:oversight? false`; no style, or a style that says nothing, keeps it."
+  [config]
+  (not (false? (:oversight? (style config)))))
 
 (defn review-max-wait
   "Seconds a ship review holds a done: gates.edn :ship-review :max-wait-seconds,
