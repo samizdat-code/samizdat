@@ -90,7 +90,7 @@
   (RFC-013). A bare `jolt nrepl-server` answers the interrupt op with
   unknown-op. base-test holds this equal to deps.edn's pin, so the two cannot
   drift."
-  "eb33e8b56fb6145d23c6e63f70151b0df7ada41f")
+  "29c92b7a30824230cb7930064a50a4fb89490db7")
 
 (def nrepl-sdeps
   "The -Sdeps map the image is started with, over the project's deps: nrepl

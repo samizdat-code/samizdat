@@ -1128,7 +1128,11 @@
           :entropy-extensions [".clj" ".cljc" ".cljs" ".py" ".js" ".ts" ".jsx" ".tsx" ".c" ".h"
                                ".cc" ".cpp" ".hpp" ".go" ".rs" ".java" ".rb" ".sh"]
           ;; The most of the project's files the unusual-file check reads.
-          :entropy-files 2000}
+          :entropy-files 2000
+          ;; How many standard deviations from the rest a change or a file has
+          ;; to be to count as unusual; the paper's cut-off, which jolt-metrics
+          ;; kept as a constant before 0.8.
+          :z-limit 3}
   :kind :policy :capability-tunable? true
   :provenance ["jolt-metrics"]
   :doc "What :metrics-worse counts, read from jolt-metrics' refactoring queue on each turn
