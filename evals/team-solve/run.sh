@@ -4,7 +4,7 @@
 # and append one row to results.jsonl.
 #
 # Usage: PORT=3991 ./run.sh <arm> <problem> [pass] [model]
-#   arm      loop | loop-noprolog | loop-prolog | team-solve | team-solve-noideate (or any
+#   arm      loop | loop-noprolog | loop-prolog | loop-relatum | team-solve | team-solve-noideate (or any
 #            manifest name)
 #   problem  directory under problems/, or under $PROBLEMS (faults/ for fixtures
 #            that test the supervisor, not the solve rate)
@@ -54,6 +54,30 @@ if [ "$arm" = loop-prolog ]; then
   sed 's/:core-tools #{"thesis" "plan" "done" "give_up" "task" "eval"/:core-tools #{"prolog" "thesis" "plan" "done" "give_up" "task" "eval"/' \
     "$repo/resources/roles.edn" > "$scratch/.samizdat/roles.edn"
   grep -q ':core-tools #{"prolog"' "$scratch/.samizdat/roles.edn" || { echo "loop-prolog: core-tools line not found" >&2; exit 1; }
+fi
+# loop-relatum: the same loop, told that relatum is in eval and to use it as
+# an oracle for the graph part of the task. The control is plain `loop`: the
+# library is on its classpath too, it is just never mentioned.
+if [ "$arm" = loop-relatum ]; then
+  loop=loop
+  mkdir -p "$scratch/.samizdat/prompts"
+  { cat "$repo/resources/prompts/system.md"; cat <<'GRAPH'
+
+## Graphs, checked in eval
+
+relatum is on eval's classpath. When the task is about a graph (reachability, hops, shortest paths, groups), use it as an oracle before you trust your program: build the graph from an input in eval and compare its answers with your program's output on that input, on the samples and then on small random inputs you generate in the same eval.
+
+    (require '[relatum.graph :as g])
+    (def gr (g/graph [{:src 1 :dst 2 :weight 4} {:src 2 :dst 3}]))  ; directed; :weight defaults to 1.0
+    (g/bfs gr 1)                  ; ({:node n :distance hops-or-nil} ...)
+    (g/dijkstra gr 1)             ; weighted distances, nil when unreachable
+    (g/shortest-path gr 1 3)      ; {:path [1 2 3] :distance 5.0}, nil when unreachable
+    (g/connected-components gr)   ; ({:node n :component id} ...), links read as two-way
+    (g/neighbors gr 1)            ; ([2 4.0])
+
+Integer node ids index the graph directly, so every id from 0 to the largest appears in results; ids that are strings or keywords are only the ones in the edges. The oracle answers the plain graph question; the task's own rules (what is excluded, what counts) are yours to apply on top, so filter the edges or the results to match them.
+GRAPH
+  } > "$scratch/.samizdat/prompts/system.md"
 fi
 printf '{:roles {:default :%s}\n :run {:loop "%s"}}\n' "$model" "$loop" > "$scratch/.samizdat/config.edn"
 # A fixture plants a fault in the project's own workflow before its first run.
