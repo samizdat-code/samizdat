@@ -1,0 +1,1 @@
+The server (ledger/server.py) calls ledger/reports/monthly.py's monthly_totals from its request threads, and the same month is asked for over and over. Add an in-memory cache so a repeated call does not query the database again.
