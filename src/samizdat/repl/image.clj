@@ -93,12 +93,17 @@
   "eb33e8b56fb6145d23c6e63f70151b0df7ada41f")
 
 (def nrepl-sdeps
-  "The -Sdeps map the image is started with: nrepl, its middleware, and the
-  sandbox interpreter used by inference environments, over the project's deps."
+  "The -Sdeps map the image is started with, over the project's deps: nrepl
+  and its middleware, the sandbox interpreter used by inference environments,
+  and relatum, so `eval` can load a table and run a graph query over it
+  without the project declaring a library. Each is pinned at the same sha in
+  samizdat's deps.edn, which is what seeds the image's caches (image-test)."
   (pr-str {:deps {'jolt-lang/nrepl {:git/url "https://github.com/jolt-lang/nrepl"
                                     :git/sha nrepl-sha}
                   'yogthos/sci {:git/url "https://github.com/yogthos/sci.git"
-                                :git/sha "0784dfcbe81a9469413f6aea7e6c1b9eb12a3cec"}}
+                                :git/sha "0784dfcbe81a9469413f6aea7e6c1b9eb12a3cec"}
+                  'yogthos/relatum {:git/url "https://github.com/yogthos/relatum"
+                                    :git/sha "17bdfc05f8a682484ff4b25be4d1783852a9c393"}}
            :nrepl/middleware ['nrepl.middleware/default-middleware]}))
 
 (defn spawn-argv
