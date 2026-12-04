@@ -74,7 +74,7 @@
         ;; samizdat-code's fork: v0.4.2 plus fixes to recursion and
         ;; if-then-else, and the occurs check and other controls logic.clj binds
         bobschrag/clolog
-        {:git/url "git@github.com:samizdat-code/clolog.git"
+        {:git/url "https://github.com/samizdat-code/clolog"
          :git/tag "v0.4.2-samizdat.2"
          :git/sha "688f01dfb9bfea04155516e58db2228ac40db67f"}
 

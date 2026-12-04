@@ -60,9 +60,13 @@ class SamizdatAgent(BaseInstalledAgent):
     def __init__(self, *args, arm="team-solve", provider="deepseek-flash", model_id="deepseek-flash",
                  key_env="DEEPSEEK_API_KEY", provider_type="deepseek", max_turns=300,
                  eval_mode="off", harness_effort=None, seed_job=None, context_window=None, style=None,
-                 bundle="samizdat-bundle", ctb_toolkit=False, **kwargs):
+                 bundle="samizdat-bundle", ctb_toolkit=False, acceptance=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.arm = arm
+        # The operator's acceptance checks, an EDN vector for config.edn :run :acceptance:
+        # done runs each :check command and is refused while one fails. The run cannot
+        # edit config.edn, so it cannot weaken them.
+        self.acceptance = acceptance
         # A gates.edn :styles key, such as lean; none is the full loop.
         self.style = style
         self.provider = provider
@@ -222,7 +226,8 @@ class SamizdatAgent(BaseInstalledAgent):
             % (self.provider, self.provider_type, json.dumps(self.model_id), self.key_env,
                f" :context-window {int(self.context_window)}" if self.context_window else "",
                self.provider, self.arm,
-               run_limit + (f" :style :{self.style}" if self.style else ""), self.eval_mode)
+               run_limit + (f" :style :{self.style}" if self.style else "")
+               + (f" :acceptance {self.acceptance}" if self.acceptance else ""), self.eval_mode)
         )
         git = await self._sh(environment, f"cd {root} && git rev-parse --is-inside-work-tree 2>/dev/null")
         git_was_ours = git.return_code != 0

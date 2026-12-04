@@ -28,13 +28,19 @@ NOISE = 0.05  # score gap below this says nothing: the same task moved far more 
 HANG_SECS = 300  # a bash call open this long at the end of a trial, with nothing after it
 SAMIZDAT = ["--agent-import-path", "samizdat_agent:SamizdatAgent", "--ak", "eval_mode=project"]
 # The arms samizdat runs, as against Pi and Hermes.
-SAMIZDAT_ARMS = ("samizdat", "samizdat-memory", "samizdat-lean", "team-solve")
+SAMIZDAT_ARMS = ("samizdat", "samizdat-memory", "samizdat-lean", "samizdat-lean-repl", "samizdat-freehand",
+                 "samizdat-freehand-repl", "samizdat-freehand-repl-clock", "team-solve")
 
 ARMS = {
     "pi": ["-a", "pi", "-m", MODEL, "--ak", "reasoning_effort=high", "--ak", "version=1.5.0"],
     "samizdat": SAMIZDAT + ["--ak", "arm=loop"],
     "samizdat-memory": SAMIZDAT + ["--ak", "arm=loop"],
     "samizdat-lean": SAMIZDAT + ["--ak", "arm=loop", "--ak", "style=lean"],
+    "samizdat-lean-repl": SAMIZDAT + ["--ak", "arm=loop", "--ak", "style=lean-repl"],
+    # Freehand (arXiv 2612.02442): no method in the prompt, one tool, no steering or supervisor.
+    "samizdat-freehand": SAMIZDAT + ["--ak", "arm=loop", "--ak", "style=freehand"],
+    "samizdat-freehand-repl": SAMIZDAT + ["--ak", "arm=loop", "--ak", "style=freehand-repl"],
+    "samizdat-freehand-repl-clock": SAMIZDAT + ["--ak", "arm=loop", "--ak", "style=freehand-repl-clock"],
     "team-solve": SAMIZDAT + ["--ak", "arm=team-solve"],
     "hermes": ["--agent-import-path", "hermes_effort:HermesEffort", "-m", MODEL],
 }
@@ -43,6 +49,12 @@ DEFAULT_EFFORT = {"deepseek": "high", "glm": "max"}
 # Samizdat's model. Pi and Hermes stay on MODEL: compare arms only on the same one.
 PROVIDERS = {"deepseek": [], "glm": ["--ak", "provider=glm", "--ak", "provider_type=glm", "--ak", "model_id=glm-5.3",
                                      "--ak", "key_env=ZHIPU_API_KEY"]}
+# The grader builds the submission fresh with compile.sh and scores 0 when that fails.
+# fh2 and fh2b: two csview trials (GLM, lean) called done on a build that no longer
+# compiled, testing a stale executable, and scored 0 against 93.7 in fh1. As an
+# acceptance check, done is refused with the build's own error while it fails.
+BUILD_ACCEPTANCE = ('[{:name "compile.sh builds the executable" :check "sh compile.sh > /tmp/acceptance-build.log 2>&1 '
+                    '&& test -x executable || { tail -40 /tmp/acceptance-build.log; exit 1; }"}]')
 FETCH = re.compile(r"\b(curl|wget|git clone|cargo (install|download|fetch)|pip3? install|npm install|apt(-get)? install)\b")
 
 
@@ -98,6 +110,8 @@ def harbor_cmd(name, arm, args):
         extra = extra + ["--ak", f"context_window={args.window}"]
     if arm == "samizdat-memory":
         extra = extra + ["--ak", f"seed_job={JOBS / args.seed_job}"]
+    if args.acceptance_build and arm in SAMIZDAT_ARMS:
+        extra = extra + ["--ak", f"acceptance={BUILD_ACCEPTANCE}"]
     cmd = ["harbor", "run", "-p", str(TASKS), *ARMS[arm], *extra, "-n", str(args.concurrent), "-k", str(args.attempts),
            "-o", str(JOBS), "--job-name", f"{name}-{arm}", "-y"]
     for t in args.tasks or []:
@@ -380,6 +394,8 @@ def main():
         r.add_argument("--provider", default="deepseek", choices=list(PROVIDERS), help="samizdat's model")
         r.add_argument("--concurrent", type=int, default=1, help="trials at once per arm")
         r.add_argument("--effort", choices=["low", "high", "max"], help="samizdat's reasoning effort, default the vendor's")
+        r.add_argument("--acceptance-build", action="store_true",
+                       help="samizdat's done is refused while compile.sh fails (an operator acceptance check)")
         r.add_argument("--window", type=int, help="samizdat's context window, where compaction measures from")
         r.add_argument("--tasks", nargs="*", help="task names, default all")
         r.add_argument("--dry-run", action="store_true")
