@@ -1,8 +1,54 @@
 #!/usr/bin/env python3
 """What a run did, from its journal: stages walked, whether it got stuck, whether
 the supervisor looked and what it did. One JSON object on stdout."""
-import json, sqlite3, sys
+import json, sqlite3, subprocess, sys
 from datetime import datetime
+
+
+class Lite:
+    """The two calls report.py makes on a connection, for a DoltLite store (the
+    default engine since the doltlite-store merge), which the sqlite3 module
+    cannot open: each query goes through the doltlite CLI as JSON. Parameters are
+    inlined as quoted literals; the only one passed is a run id."""
+
+    def __init__(self, db):
+        self.db = db
+
+    def execute(self, sql, params=()):
+        for p in params:
+            sql = sql.replace("?", "'" + str(p).replace("'", "''") + "'", 1)
+        out = subprocess.run(["doltlite", "-json", self.db, sql], check=True,
+                             capture_output=True, text=True).stdout
+        return Rows(json.loads(out) if out.strip() else [])
+
+
+class Rows(list):
+    def fetchall(self):
+        return [Row(r) for r in self]
+
+    def fetchone(self):
+        return Row(self[0]) if self else None
+
+    def __iter__(self):
+        return (Row(r) for r in list.__iter__(self))
+
+
+class Row(dict):
+    """Indexable by name like sqlite3.Row, and by position; dict(row) works."""
+
+    def __getitem__(self, k):
+        return list(self.values())[k] if isinstance(k, int) else dict.__getitem__(self, k)
+
+
+def connect(db):
+    """sqlite3 when it can read the store, the doltlite CLI when it cannot."""
+    try:
+        c = sqlite3.connect(db)
+        c.execute("SELECT 1 FROM events LIMIT 1").fetchall()
+        c.row_factory = sqlite3.Row
+        return c
+    except sqlite3.DatabaseError:
+        return Lite(db)
 
 
 def stamp(s):
@@ -10,8 +56,7 @@ def stamp(s):
 
 
 def main(db, run_id):
-    c = sqlite3.connect(db)
-    c.row_factory = sqlite3.Row
+    c = connect(db)
     ev = c.execute("SELECT kind, branch_id, data, created_at FROM events WHERE run_id=? ORDER BY id", (run_id,)).fetchall()
     data = lambda r: json.loads(r["data"] or "{}")
     kinds = {}
