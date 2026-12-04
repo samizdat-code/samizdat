@@ -931,3 +931,28 @@
         (is (seq (samizdat.store.tasks/board c {:run-id (:run-id r)})) "the split made tasks")
         (is (contains? fired :progress-stalled) (str "progress-stalled fired under lean: " fired)))
       (finally (db/close c)))))
+
+(deftest a-provider-wall-ends-the-branch-under-the-beam
+  ;; ProgramBench fh3/mb, 2026-12-04: GLM's 5-hour cap (429, code 1308) was
+  ;; read as :usage-cap and counted, yet each capped trial called the model
+  ;; 300 times, one every 3 s, until the beam's turn cap. :loop/route decides
+  ;; :abandoned as the turn's :verdict, and the beam kept only the :branch.
+  (let [c (db/open! ":memory:")
+        root (str "/tmp/samizdat-usage-cap-" (System/nanoTime))
+        calls (atom 0)]
+    (.mkdirs (java.io.File. root))
+    (try
+      (let [r (with-redefs [llm/chat (fn [& _]
+                                       (swap! calls inc)
+                                       (throw (ex-info "GLM error 429 (code 1308)"
+                                                       {:reason :usage-cap})))]
+                (beam/run! {:conn c
+                            :config {:run {:loop "loop" :root root :beam-width 1}}
+                            :root root
+                            :llm-adapter :a :llm-config {:max-tokens 16384}
+                            :problem "Write the file." :max-turns 40}))]
+        ;; the branch's strikes, then the one distil pass every ending gets
+        (is (= (inc (samizdat.agent.gates/threshold :provider-error-limit)) @calls)
+            (str "the model was called " @calls " times"))
+        (is (not= :completed (:status r))))
+      (finally (db/close c)))))

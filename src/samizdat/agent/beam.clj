@@ -687,6 +687,13 @@
         ;; reason beats returning nil into the scheduler, where it would
         ;; surface several rounds later as an NPE on somebody else's turn.
         (nil? (:branch data)) (fail "the turn returned no :branch")
+        ;; :loop/route's verdict, which the single-branch driver acts on and
+        ;; this one dropped: a branch the route abandoned (a provider wall,
+        ;; its strikes spent) stayed active, and capped GLM trials called a
+        ;; refusing model 300 times. The beam owns its own turn and budget
+        ;; caps, so only an abandonment is carried over.
+        (and (= :abandoned (:verdict data)) (state/active? (:branch data)))
+        (assoc (:branch data) :status :abandoned)
         :else (:branch data)))
     ;; Loud rather than a quiet second path: every caller that reaches here in
     ;; production sets this, so its absence is a wiring bug and not a mode.
