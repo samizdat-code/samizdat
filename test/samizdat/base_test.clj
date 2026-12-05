@@ -533,7 +533,15 @@
 
    "src/samizdat/agent/webfetch.clj"
    {:threshold
-    {4 "An IPv4 address has four parts — the address FORMAT the confinement
+    {3 "The URL-as-channel limits (karamazov-yvkc): the third short extension
+        in a row is refused, and an extension is at most three characters.
+        They confine what a model can send out through the addresses it
+        composes, so they sit with the rest of the confinement: a channel
+        the agent could widen at runtime is not closed."
+     50 "The URL-as-channel cap on fetches to one host in a run
+        (karamazov-yvkc). Confinement, not budget, for the reason the entry
+        for 3 gives."
+     4 "An IPv4 address has four parts — the address FORMAT the confinement
         parses (inet_aton's grammar), which is what lets it refuse
         `2130706433` as 127.0.0.1. A guard the agent could retune is not a
         guard (karamazov-luqc.1); the redirect budget, which IS policy, lives

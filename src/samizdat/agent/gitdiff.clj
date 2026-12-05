@@ -74,6 +74,16 @@
              (take (long max))
              vec)))))
 
+(defn last-commit-instant
+  "When `path` (relative to `root`) was last committed, as an Instant; nil
+  when it never was, or `root` is not a git repository. The committer date,
+  because that is when the change landed where this tree can see it."
+  [root path]
+  (some-> (git root "log" "-1" "--format=%cI" "--" (str path))
+          str/trim not-empty
+          (as-> s (try (.toInstant (java.time.OffsetDateTime/parse s))
+                       (catch Throwable _ nil)))))
+
 (defn git-project?
   "Whether `root` is a git project: git is installed, `root` is inside a work
   tree, and that work tree does not ignore it. Everything here that relies on

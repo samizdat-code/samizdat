@@ -9,7 +9,8 @@
   passes the server's :policy first —
 
     :allow      every tool
-    :read-only  only the tools in :trusted-tools; the rest are refused
+    :read-only  only the tools in :trusted-tools, and with :trust-hints
+                the tools the server marks readOnlyHint; the rest are refused
     :prompt     each call goes to the approval gate
     :deny       nothing
 
@@ -67,13 +68,26 @@
                (#{:prompt :read-only :deny} (:default-policy (gate)))
                :prompt)))
 
+(defn- read-only-hint?
+  "Whether tool definition `d` says it does not change anything. The
+  server's claim, never the harness's (karamazov-qb4s)."
+  [d]
+  (true? (get-in d [:annotations :readOnlyHint])))
+
 (defn- allowed
-  "What the server's policy says about calling `tool`: :yes, :no, or :ask."
-  [{:keys [trusted-tools] :as spec} tool]
+  "What the server's policy says about calling `tool`: :yes, :no, or :ask.
+  Under :read-only a tool the server marks readOnlyHint passes only when the
+  entry says :trust-hints true: an annotation is what the server says about
+  itself, so it is the person, in config.edn, who decides to believe it."
+  [server {:keys [trusted-tools trust-hints] :as spec} tool]
   (case (policy-of spec)
     :allow :yes
     :deny :no
-    :read-only (if (contains? (set (map str trusted-tools)) (str tool)) :yes :no)
+    :read-only (if (or (contains? (set (map str trusted-tools)) (str tool))
+                       (and (true? trust-hints)
+                            (some #(and (= (str (:name %)) (str tool)) (read-only-hint? %))
+                                  (mcp/tools server spec))))
+                 :yes :no)
     :ask))
 
 (defn- approve!
@@ -198,6 +212,7 @@
             (= "tools" action)
             (base/ok branch (msg {:tools true :server server
                                   :entries (mapv (fn [t] {:name (:name t) :description (:description t)
+                                                          :readonly (read-only-hint? t)
                                                           :schema (pr-str (:inputSchema t))})
                                                  (mcp/tools server spec))}))
             :else
@@ -205,7 +220,7 @@
                   args (or (base/arg ctx :arguments) {})]
               (if-not tool
                 (base/malformed branch (str (base/missing ctx :tool) "\n\n" (msg {:usage true})))
-                (case (case (allowed spec tool)
+                (case (case (allowed server spec tool)
                         :yes :allow
                         :no :refused
                         :ask (approve! ctx server spec tool args))

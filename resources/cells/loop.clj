@@ -17,6 +17,7 @@
             [mycelium.cell :as cell]
             [samizdat.agent.budget :as budget]
             [samizdat.agent.compaction :as cmp]
+            [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.agent.gates :as gates]
             [samizdat.store.tasks :as tasks]
             [samizdat.agent.infer :as infer]
@@ -220,7 +221,7 @@
   reply's calls read and the files they import, that this branch has not been
   shown (gates.edn :memory-links)."
   [{:keys [root conn]} parsed {:keys [branch result] :as out}]
-  (let [{:keys [enabled? tools clip-chars] max-n :max :as p} (gates/threshold :memory-links)
+  (let [{:keys [enabled? tools clip-chars mark-changed?] max-n :max :as p} (gates/threshold :memory-links)
         calls (concat (map (fn [o] {:name (:tool o) :args (:args o)}) (:batched-calls result))
                       [parsed])
         paths (when (and enabled? root conn
@@ -242,9 +243,17 @@
       out
       (let [clip (fn [s] (let [s (str/replace (str s) #"\s+" " ")]
                            (if (> (count s) clip-chars) (str (subs s 0 clip-chars) "…") s)))
+            ;; A memory written before its file's last commit is marked: the
+            ;; code moved after it was said (karamazov-oxmb). One git call per file.
+            commit-of (memoize #(gitdiff/last-commit-instant root %))
+            changed? (fn [m] (boolean (and mark-changed? (:about m)
+                                           (links/changed-since? (:created_at m) (commit-of (:about m))))))
+            lines (mapv (fn [m] {:id (:id m) :kind (:kind m) :text (clip (:content m)) :changed (changed? m)})
+                        fresh)
             text (prompt/render "memory-links"
                                 {:paths (str/join ", " paths)
-                                 :lines (mapv #(str (:id %) " [" (:kind %) "] " (clip (:content %))) fresh)})]
+                                 :lines lines
+                                 :any-changed (boolean (some :changed lines))})]
         (-> out
             (update-in [:result :result] str "\n\n" (str/trim text))
             (update :branch assoc :memory-links-seen (into shown (map :id fresh))))))))

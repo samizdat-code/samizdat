@@ -142,6 +142,7 @@
   "The memories in `memories` (rows with :id and :content) about the file at
   root-relative `path` or the files it imports out to `:depth` hops, nearest
   file first and, within one file, a path mention before a namespace one.
+  Each carries `:about`, the root-relative file it was linked through.
   Rows whose :pattern_key starts with one of `:skip-pattern-prefixes` are
   left out: derived facts that name a path because a command did, not
   because they say anything about the file."
@@ -150,11 +151,23 @@
         pool (remove skip? memories)]
     (->> (layers root (project-relative root path) depth)
          (mapcat identity)
-         (mapcat #(names-of root %))
-         (mapcat (fn [nm] (filter #(mentions? (:content %) nm) pool)))
+         (mapcat (fn [f] (map #(vector f %) (names-of root f))))
+         (mapcat (fn [[f nm]] (map #(assoc % :about f) (filter #(mentions? (:content %) nm) pool))))
          (reduce (fn [[out seen] m] (if (seen (:id m)) [out seen] [(conj out m) (conj seen (:id m))]))
                  [[] #{}])
          first)))
+
+(defn changed-since?
+  "Whether a memory written at `created-at` (an ISO-8601 string, as the
+  knowledge table keeps it) predates `last-commit` (an Instant, or nil) of
+  the file it is about: the file has moved since, so what the memory says is
+  a lead to check rather than a fact (karamazov-oxmb, after operandi's
+  findings ledger). Nothing known, nothing said."
+  [created-at last-commit]
+  (boolean
+   (when last-commit
+     (when-let [t (try (java.time.Instant/parse (str created-at)) (catch Throwable _ nil))]
+       (.isAfter ^java.time.Instant last-commit t)))))
 
 ;; --- which files a call read ---------------------------------------------------
 ;;

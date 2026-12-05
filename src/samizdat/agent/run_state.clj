@@ -41,6 +41,7 @@
   (doseq [f [hooks/run-ended! verify/unseal-run! flow/forget-run! llm/forget-retired! reads/forget-reads!
              progress/forget-run! context-edit/forget-run!
              (requiring-resolve 'samizdat.agent.tools.resource/forget-run!)
+             (requiring-resolve 'samizdat.agent.webfetch/forget-run!)
              (requiring-resolve 'samizdat.inference.environment/forget-run!)
              (requiring-resolve 'samizdat.store.executions/forget-run!)
              (requiring-resolve 'samizdat.debug.sessions/close-run!)
