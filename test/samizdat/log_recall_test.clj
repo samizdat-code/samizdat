@@ -10,6 +10,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [samizdat.agent.gates :as gates]
+            [samizdat.agent.loop]
             [samizdat.agent.state :as state]
             [samizdat.agent.tools :as tools]
             [samizdat.security.flow :as flow]
@@ -116,3 +117,19 @@
       (is (re-find (re-pattern (str id ".*\n?.*fetch_turn\\(\\{\"run\": \"" (subs old 0 8)
                                     "\", \"branch\": \"T0\", \"turn\": 1\\}\\)"))
                    out)))))
+
+(deftest the-opening-block-says-past-turns-are-searchable
+  (let [{:keys [c old]} (two-runs)
+        _ (runs/finish-run! c old :completed "41.5")
+        _ (Thread/sleep 5)
+        nxt (runs/start-run! c {:problem "p"})
+        block (:text (#'samizdat.agent.loop/learned-block c nxt))]
+    (is (string? block) "a previous run with turns is worth pointing at, even having learned nothing")
+    (is (str/includes? block "recall"))
+    (is (not (str/includes? block "What the last run learned")) "no heading over an empty list")
+    (testing "off in gates.edn, silent as before"
+      (let [real gates/threshold]
+        (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)
+                                                (assoc (real k) :enabled? false)
+                                                (real k)))]
+          (is (nil? (#'samizdat.agent.loop/learned-block c nxt))))))))

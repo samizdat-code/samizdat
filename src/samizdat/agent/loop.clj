@@ -437,10 +437,15 @@
   [conn run-id]
   (when-let [prev (knowledge/last-run-before conn run-id)]
     (let [rows (seq (knowledge/learned-since conn (:started_at prev)))
-          errors (seq (:errors (journal/last-note conn (:id prev) :distilled)))]
-      (when (or rows errors)
+          errors (seq (:errors (journal/last-note conn (:id prev) :distilled)))
+          ;; Its turns are searchable from recall (karamazov-96i0), which a
+          ;; model will not try unless it knows there is something there.
+          log? (and (:enabled? (gates/threshold :log-recall))
+                    (journal/any-turns? conn (:id prev)))]
+      (when (or rows errors log?)
         {:text (prompt/render "learned-since"
                               {:run (str (:id prev))
+                               :log log?
                                ;; Whose word each is (the memory trap, 2611.07554v1).
                                :memories (when rows
                                            (str/join "\n" (map #(str "- " (:content %) " (" (:kind %)

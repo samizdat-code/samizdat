@@ -879,6 +879,11 @@
       (db/fetch conn (into [sql] args))
       [])))
 
+(defn any-turns?
+  "Whether `run-id` recorded any turn at all."
+  [conn run-id]
+  (some? (db/fetch-one conn ["SELECT 1 AS x FROM turns WHERE run_id = ? LIMIT 1" run-id])))
+
 (defn last-turn
   "The highest turn number `branch-id` has recorded in the run, 0 when it has
   none — where a branch that is resumed across passes picks up its count."
