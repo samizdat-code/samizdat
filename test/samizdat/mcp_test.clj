@@ -56,10 +56,30 @@
                          "not approved"))))
   (testing "tools lists what the server offers"
     (let [r (run {:servers {:fake fake}} {"action" "tools" "server" "fake"})]
-      (is (str/includes? (:result r) "lookup: Look a word up."))))
+      (is (str/includes? (:result r) "Look a word up."))))
   (testing "a project server nobody trusted is refused, and says why"
     (let [r (run {:servers {} :untrusted [:evil]} {"action" "call" "server" "evil" "tool" "x"})]
       (is (str/includes? (:result r) "trusted-roots")))))
+
+(deftest a-server-s-read-only-hints-count-only-when-the-operator-says-so
+  ;; karamazov-qb4s, after operandi: a tool's readOnlyHint is the server's own
+  ;; claim, so under :read-only it lets a tool through only for a server entry
+  ;; whose :trust-hints the person set. Without it, :trusted-tools alone.
+  (let [call (fn [s tool] (:result (run s {"action" "call" "server" "fake" "tool" tool
+                                             "arguments" {"word" "x"}})))]
+    (testing "a hinted tool is still refused when the entry does not trust hints"
+      (is (str/includes? (call {:servers {:fake (assoc fake :policy :read-only)}} "lookup") "Refused")))
+    (testing "with :trust-hints, the hinted tool runs and an unhinted one is refused"
+      (let [s {:servers {:fake (assoc fake :policy :read-only :trust-hints true)}}]
+        (is (str/includes? (call s "lookup") "a lookup result"))
+        (is (str/includes? (call s "boom") "Refused"))))
+    (testing ":trust-hints widens :read-only only: :deny stays shut"
+      (is (str/includes? (call {:servers {:fake (assoc fake :policy :deny :trust-hints true)}} "lookup")
+                         "Refused"))))
+  (testing "the listing shows which tools the server calls read-only"
+    (let [r (:result (run {:servers {:fake fake}} {"action" "tools" "server" "fake"}))]
+      (is (re-find #"lookup.*read-only" r))
+      (is (not (re-find #"boom.*read-only" r))))))
 
 (deftest what-a-server-returns-is-untrusted-unless-the-operator-says-so
   ;; karamazov-kfnn.11: a server can return a web page, an issue body, a

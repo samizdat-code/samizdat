@@ -10,6 +10,7 @@
             [jolt.fs :as fs]
             [mycelium.cell :as cell]
             [samizdat.agent.gates]
+            [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.agent.loop]
             [samizdat.cells :as cells]
             [samizdat.memory.links :as links]
@@ -123,3 +124,51 @@
     (testing "an absolute path under the root links the same file"
       (let [abs (dispatch ctx {:id "B4" :messages []} (str (.getCanonicalPath (java.io.File. dir)) "/src/app/core.clj") ok)]
         (is (str/includes? (str (get-in abs [:result :result])) "keeps ONE connection"))))))
+
+;;; --- a memory older than its file's last commit (karamazov-oxmb) -------------
+;;
+;; After operandi's findings ledger: a claim about code holds as of a revision,
+;; and one recorded before the code moved is a lead to check, not a fact.
+
+(deftest each-linked-memory-says-which-file-it-is-about
+  (let [dir (tree)
+        mems [{:id "k-1" :content "src/app/db.clj opens one connection per call."}
+              {:id "k-5" :content "src/app/core.clj was split in May."}]]
+    (is (= [["k-5" "src/app/core.clj"] ["k-1" "src/app/db.clj"]]
+           (mapv (juxt :id :about) (links/linked mems dir "src/app/core.clj" {:depth 1}))))))
+
+(deftest a-memory-is-changed-when-its-file-was-committed-after-it
+  (let [t (java.time.Instant/parse "2026-06-01T00:00:00Z")]
+    (is (links/changed-since? "2026-05-01T00:00:00.000Z" t))
+    (is (not (links/changed-since? "2026-07-01T00:00:00.000Z" t)))
+    (is (not (links/changed-since? "2026-05-01T00:00:00.000Z" nil)) "no commit: nothing to say")
+    (is (not (links/changed-since? "not a time" t)) "an unreadable time says nothing either")))
+
+(deftest a-file-s-last-commit-comes-from-git
+  (let [dir (str (fs/create-temp-dir))
+        git (fn [& args] (apply samizdat.engine.proc/run {:timeout-ms 15000} "git" "-C" dir args))]
+    (git "init" "-q")
+    (fs/spit (fs/path dir "a.clj") "(ns a)")
+    (fs/spit (fs/path dir "b.clj") "(ns b)")
+    (git "add" "a.clj")
+    (git "-c" "user.name=t" "-c" "user.email=t@t" "commit" "-q" "-m" "a")
+    (is (instance? java.time.Instant (gitdiff/last-commit-instant dir "a.clj")))
+    (is (nil? (gitdiff/last-commit-instant dir "b.clj")) "never committed")
+    (is (nil? (gitdiff/last-commit-instant (str (fs/create-temp-dir)) "a.clj")) "not a repository")))
+
+(deftest a-linked-memory-older-than-its-file-s-last-commit-is-marked
+  (cells/load-cells!)
+  (let [dir (tree)
+        conn (db/open! ":memory:")
+        _ (knowledge/remember! conn {:content "src/app/db.clj keeps ONE connection." :kind "semantic"})
+        _ (knowledge/remember! conn {:content "app.core/run is the entry point." :kind "semantic"})
+        later (.plusSeconds (java.time.Instant/now) 3600)
+        ok {:result "1 (ns app.core ...)" :category :neutral}]
+    (with-redefs [gitdiff/last-commit-instant (fn [_ path] (when (= path "src/app/db.clj") later))]
+      (let [text (str (get-in (dispatch {:root dir :conn conn} {:id "B1" :messages []} "src/app/core.clj" ok)
+                              [:result :result]))
+            line-of (fn [needle] (first (filter #(str/includes? % needle) (str/split-lines text))))]
+        (is (str/includes? (line-of "keeps ONE connection") "changed since")
+            "db.clj was committed after the memory was written")
+        (is (not (str/includes? (line-of "entry point") "changed since"))
+            "core.clj has no later commit")))))

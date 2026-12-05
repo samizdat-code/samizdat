@@ -20,7 +20,8 @@
           secs (some-> (base/arg ctx :timeout) str parse-long)
           {:keys [ok error content-type]}
           (wf/fetch url {:format fmt
-                         :timeout-ms (when secs (* 1000 secs))})]
+                         :timeout-ms (when secs (* 1000 secs))
+                         :run-id (:run-id ctx)})]
       (cond
         error (base/fail branch error)
         (str/blank? (str ok)) (base/ok branch (str url " returned nothing."))

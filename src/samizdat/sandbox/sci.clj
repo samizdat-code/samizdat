@@ -161,7 +161,7 @@
      :effects #{:proc :fs}}
 
     samizdat.agent.gitdiff
-    {:vars [baseline changed-files changed-since diff git-project? max-diff-chars restore-work-tree! review-diff work-tree-id written-files]
+    {:vars [baseline changed-files changed-since diff git-project? last-commit-instant max-diff-chars restore-work-tree! review-diff work-tree-id written-files]
      :effects #{:proc}}
 
     ;; The probe's model calls and its journal line.
@@ -172,7 +172,7 @@
     ;; Which memories are about a file: reads the file and the ones it
     ;; imports, nothing else (karamazov-81fp).
     samizdat.memory.links
-    {:vars [linked read-paths]
+    {:vars [changed-since? linked read-paths]
      :effects #{:fs}}
 
     ;; Which instruction files a branch owes a read. Pure over the branch.

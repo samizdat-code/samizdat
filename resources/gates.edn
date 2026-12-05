@@ -158,7 +158,7 @@
  {:value {:timeout-ms 30000 :elicitation-wait-ms 300000 :elicitation-re-asks 1
           :default-policy :prompt :yolo-allows? true}
   :kind :threshold :capability-tunable? false
-  :provenance ["karamazov-05z0.16" "karamazov-k7gl.3" "karamazov-k7gl.12"]
+  :provenance ["karamazov-05z0.16" "karamazov-k7gl.3" "karamazov-k7gl.12" "karamazov-qb4s"]
   :doc "MCP servers (the `mcp` tool).
 
         :timeout-ms is how long a server has to answer one request — the
@@ -178,8 +178,11 @@
         with the problems marked, before the server hears `decline`.
 
         :default-policy is the policy of a server entry that names none:
-        :prompt (each call to a person), :read-only (only :trusted-tools)
-        or :deny. This file may only tighten, so :allow here is read as
+        :prompt (each call to a person), :read-only (only :trusted-tools,
+        plus the tools the server marks readOnlyHint when the person's entry
+        says :trust-hints true — an annotation is the server's word about
+        itself, so believing it is the person's call, karamazov-qb4s) or
+        :deny. This file may only tighten, so :allow here is read as
         :prompt; a server runs unasked only where the person's config.edn
         entry says :policy :allow.
 
@@ -3139,7 +3142,7 @@
           :max-redirects 5
           :user-agent "samizdat"}
   :kind :threshold :capability-tunable? false
-  :provenance ["karamazov-fn68.2" "opencode webfetch.ts" "karamazov-luqc.1"]
+  :provenance ["karamazov-fn68.2" "opencode webfetch.ts" "karamazov-luqc.1" "karamazov-yvkc"]
   :doc "What one `webfetch` may spend. opencode's numbers, converted to this
         harness's units: 30 s default and 120 s ceiling on the request, and a
         cap on what comes back.
@@ -3161,7 +3164,9 @@
         The CONFINEMENT is not here. Which hosts may be reached is mechanism
         in samizdat.agent.webfetch, in src/, because a guard the agent can
         retune at runtime is not a guard — the same argument db's
-        required-columns makes."}
+        required-columns makes. So are the limits on the URL as a channel out
+        (credential parameters, character-at-a-time runs, fetches per host per
+        run; karamazov-yvkc): they confine, so they are not budgets."}
 
  :memory-revise
  {:value {:enabled? false
@@ -4467,9 +4472,10 @@
           :depth 1
           :max 5
           :clip-chars 320
-          :skip-pattern-prefixes ["cmd-works:"]}
+          :skip-pattern-prefixes ["cmd-works:"]
+          :mark-changed? true}
   :kind :policy :capability-tunable? false
-  :provenance ["karamazov-81fp"]
+  :provenance ["karamazov-81fp" "karamazov-oxmb"]
   :doc "MEMORIES LINKED TO THE FILE A BRANCH READS (samizdat.memory.links;
         prompts/memory-links.md is the prose). After a successful read, the
         :tool/dispatch cell appends the live memories that name the file, by
@@ -4497,6 +4503,11 @@
                       the task and never recalled the rest.
         :skip-pattern-prefixes  derived memories left out by pattern key:
                       cmd-works facts name paths because a command did.
+        :mark-changed? mark a memory written before the latest commit to the
+                      file it names (git log, one call per file): the code
+                      moved after it was said, so it is a lead to check, not
+                      a fact (karamazov-oxmb, after operandi's findings
+                      ledger). Uncommitted edits do not count.
 
         Measured in the harness (evals/memory, GLM, 2026-12-04): on a
         fixture whose store holds the memory that decides each task, the run

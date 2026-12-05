@@ -240,6 +240,105 @@
     (str "https://" (subs (str url) 7))
     (str url)))
 
+;;; ------------------------------------------------------ the URL as a channel
+;;
+;; The guard above keeps a fetch off the private network, and samizdat.security
+;; .flow stops a branch holding operator data from sending anything out. Neither
+;; looks at the URL ITSELF, which is a channel out to whoever runs the host: a
+;; page read earlier can lead a model to spell a secret one character per
+;; request (/a, /ay, /ayu ...: the "Memory Heist" shape) or to hand it over as a
+;; query parameter. These checks catch the shape without knowing the secret
+;; (karamazov-yvkc, after operandi's outbound-url-guard).
+;;
+;; In src/ with the rest of the confinement, numbers included: a channel the
+;; agent could widen at runtime is not closed.
+
+(def credential-params
+  "Query parameter names that, carrying a value, are a credential or a
+  person's identity leaving in a URL. Narrower than operandi's list on
+  purpose: `name`, `user` and `city` are ordinary in a coding agent's
+  searches. The fetch carries no credentials of its own, so none of these has
+  a reason to be in a URL the model composed."
+  #{"token" "access_token" "auth_token" "id_token" "refresh_token" "secret"
+    "client_secret" "password" "passwd" "pwd" "apikey" "api_key" "api-key"
+    "private_key" "session" "sessionid" "cookie" "email" "ssn" "phone"})
+
+(def prefix-run
+  "Short extensions of the previous URL to the same host, in a row, that are
+  refused: the third. Two is a typo corrected twice."
+  3)
+
+(def short-extension
+  "At most this many characters added, none of them a separator, is a
+  character-at-a-time step rather than the next page or path segment."
+  3)
+
+(def host-cap
+  "Fetches to one host in one run past which the next is refused."
+  50)
+
+(defn- target-of
+  "The host and the rest (path and query) of `url`, or nil."
+  [url]
+  (try (let [u (java.net.URI. (str url))]
+         (when-let [h (some-> (.getHost u) str/lower-case not-empty)]
+           [h (str (.getRawPath u) (some->> (.getRawQuery u) (str "?")))]))
+       (catch Throwable _ nil)))
+
+(defn- query-params [url]
+  (let [q (try (.getRawQuery (java.net.URI. (str url))) (catch Throwable _ nil))]
+    (for [pair (str/split (str q) #"&")
+          :let [[k v] (str/split pair #"=" 2)]
+          :when (not (str/blank? k))]
+      [(str/lower-case k) v])))
+
+(defn- short-extension? [prev now]
+  (and prev
+       (> (count now) (count prev))
+       (<= (- (count now) (count prev)) short-extension)
+       (str/starts-with? now prev)
+       (not (re-find #"[/?&=#]" (subs now (count prev))))))
+
+(defn egress
+  "Judge `url` against `history` (host -> {:last :run :count}, one run's
+  fetches so far). Returns [history' refusal]: refusal nil to allow, else
+  {:kind :credential-param|:prefix-run|:host-cap :host ...}. A refused URL is
+  not recorded — it never left — so a run of extensions stays refused. Pure."
+  [history url]
+  (if-let [[host rest] (target-of url)]
+    (let [creds (sort (distinct (for [[k v] (query-params url)
+                                      :when (and (credential-params k) (not (str/blank? v)))]
+                                  k)))
+          {:keys [last run] cnt :count :or {run 0 cnt 0}} (get history host)
+          run' (if (short-extension? last rest) (inc run) 0)]
+      (cond
+        (seq creds) [history {:kind :credential-param :host host :params (vec creds)}]
+        (>= run' prefix-run) [history {:kind :prefix-run :host host :run run'}]
+        (>= cnt host-cap) [history {:kind :host-cap :host host :count cnt}]
+        :else [(assoc history host {:last rest :run run' :count (inc cnt)}) nil]))
+    [history nil]))
+
+(defonce ^:private histories (atom {}))
+
+(defn check-egress!
+  "`egress` against run `run-id`'s history, recording the URL when it passes.
+  The refusal, or nil. No run id, no stateful history: the per-URL check
+  still applies."
+  [run-id url]
+  (if (nil? run-id)
+    (second (egress {} url))
+    (let [refusal (volatile! nil)]
+      (swap! histories (fn [m]
+                         (let [[h r] (egress (get m run-id {}) url)]
+                           (vreset! refusal r)
+                           (assoc m run-id h))))
+      @refusal)))
+
+(defn forget-run!
+  "Drop run `run-id`'s fetch history: the run is over."
+  [run-id]
+  (swap! histories dissoc run-id))
+
 ;;; --------------------------------------------------------------- content
 
 (defn strip-html
@@ -312,14 +411,21 @@
                    scripted one and the whole redirect discipline runs
                    offline.
     :max-redirects hops to follow before giving up; gates.edn :webfetch"
-  [url {:keys [format timeout-ms get max-redirects]}]
+  [url {:keys [format timeout-ms get max-redirects run-id]}]
   (let [p (policy)
         get (or get http/get)
         max-redirects (long (or max-redirects (:max-redirects p)))
-        url (https-upgrade url)]
+        url (https-upgrade url)
+        egress-refusal (delay (check-egress! run-id url))]
     (cond
       (not (allowed? url))
       {:error (msg {:refused true :url url :host (host-of url)})}
+
+      @egress-refusal
+      (let [{:keys [kind host params run] cnt :count} @egress-refusal]
+        {:error (msg {(keyword (str "egress-" (name kind))) true
+                      :url url :host host :run run :count cnt
+                      :params (str/join ", " params)})})
 
       :else
       (try
