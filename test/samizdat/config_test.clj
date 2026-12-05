@@ -209,6 +209,16 @@
         (is (str/includes? (str (ex-message e)) "/.samizdat/config.edn"))
         (is (str/includes? (str (ex-message e)) (str "unrecognized key " k)))))))
 
+(deftest every-key-something-reads-is-a-recognised-key
+  ;; :mcp (config/mcp-servers), :learned (system's learned/configure!) and
+  ;; :code-search (code-index/options) are read from config.edn and were
+  ;; refused at load as unrecognized, so none of them could be set.
+  (doseq [body ["{:mcp {:servers {:fs {:command [\"true\"] :policy :read-only :trust-hints true}}}}"
+                "{:learned {:approval {:cascade true}}}"
+                "{:code-search {:exclude [\"vendor/**\"]}}"]]
+    (with-files [root nil body]
+      (is (map? (config/load-config {:run {:root root}})) body))))
+
 (deftest hooks-are-a-recognised-key
   ;; karamazov-k7gl.10: a project's hooks live in config.edn :hooks.
   (with-files [root nil "{:hooks [{:name \"fmt\" :trigger :after-write :command \"true\"}]}"]
