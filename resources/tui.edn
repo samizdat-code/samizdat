@@ -216,7 +216,10 @@
            "Esc interrupts the run on screen; /resume picks it up again."]}
   {:id "complain" :version 1
    :lines ["New: when the model does something you do not want, /complain <what went wrong>."
-           "It drafts a rule from the run's own turns; /keep saves it for you everywhere, /keep project for this project."]}]
+           "It drafts a rule from the run's own turns; /keep saves it for you everywhere, /keep project for this project."]}
+  {:id "new" :version 1
+   :lines ["New: /new leaves the run on screen, so the next line you type starts a new run with a fresh context."
+           "The old run keeps going; /runs opens it again. /clear only clears what the TUI printed."]}]
 
  :commands
  {"/help"     {:do :help :doc "these commands"}

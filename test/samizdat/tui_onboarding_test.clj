@@ -5,6 +5,7 @@
   "What's-new pages, shown once per version (karamazov-05z0.19)."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [samizdat.layers :as layers]
             [samizdat.tui.layout :as layout]
@@ -36,4 +37,6 @@
     (doseq [{:keys [id version lines]} ps]
       (is (string? id))
       (is (pos-int? version))
-      (is (every? string? lines)))))
+      (is (every? string? lines)))
+    (testing "/new has a page, since a live run on screen made Enter steer it"
+      (is (some #(and (= "new" (:id %)) (some (fn [l] (str/includes? l "/new")) (:lines %))) ps)))))
