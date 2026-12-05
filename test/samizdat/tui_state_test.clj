@@ -497,8 +497,11 @@
         swap-vals* swap-vals!
         pause (fn []
                 (when (= 2 (swap! entered inc)) (deliver both true))
-                (deref both 1000 nil)
-                (deref release 1000 nil))
+                ;; Generous: on a loaded CI runner the second future can take
+                ;; more than a second to start, and the test then fails
+                ;; waiting for both rather than on what it checks.
+                (deref both 10000 nil)
+                (deref release 10000 nil))
         pause-transition (fn [f]
                            (fn [s & args]
                              (let [next-state (apply f s args)]
@@ -516,7 +519,7 @@
                                (apply swap-vals* a (pause-transition f) args))]
       (let [a (future (st/start! state "build a parser" start-run (fn [])))
             b (future (st/start! state "build a parser" start-run (fn [])))]
-        (is (= true (deref both 1000 ::timeout)))
+        (is (= true (deref both 10000 ::timeout)))
         (deliver release true)
         (let [pending-a (deref a 1000 ::timeout)
               pending-b (deref b 1000 ::timeout)]
