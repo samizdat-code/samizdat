@@ -199,6 +199,10 @@
                                     (cons "keys:" (map #(str "  " %) ks)))))
         :quit (ui/exit!)
         :clear (swap! state st/clear-local)
+        :new (do (swap! state st/new-run)
+                 (say! (if run-id
+                         "left the run on screen (it keeps going; /runs opens it) — the next line starts a new run"
+                         "the next line starts a new run")))
         :follow (swap! state st/follow :conversation)
         :abort (abort!)
         :resume (resume!)

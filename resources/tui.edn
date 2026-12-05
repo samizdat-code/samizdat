@@ -233,7 +233,8 @@
   "/runs"     {:do :runs :args "[id]" :doc "list the runs, or open one by the start of its id"}
   "/branch"   {:do :branch :args "<id>" :doc "read another branch of the beam"}
   "/follow"   {:do :follow :doc "back to the newest entry (End)"}
-  "/clear"    {:do :clear :doc "clear what this TUI printed"}
+  "/new"      {:do :new :doc "leave the run on screen so the next line starts a new run with a fresh context; the old run keeps going (/runs opens it)"}
+  "/clear"    {:do :clear :doc "clear the notes this TUI printed; the run and the model's context are untouched (/new starts fresh)"}
   "/steer"    {:do :intervene :kind "message" :target :branch :args "<text>"
                :doc "say something to the branch on screen, at its next turn"}
   "/review"   {:do :intervene :kind "review" :target :branch

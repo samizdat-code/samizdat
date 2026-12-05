@@ -78,7 +78,9 @@ rebuild. What they print lands in the conversation as `<sys>`.
 | `/run <problem>` `/abort` `/resume` | start a run; abort or resume the one on screen |
 | `/runs [id]` `/branch <id>` | list the runs or open one by the start of its id; read another branch |
 | `/steer` `/review` `/cull` `/fork` `/extend` `/pause` `/continue` `/switch` `/budget` `/stop` | the directive kinds the server takes, sent to the run on screen |
-| `/follow` `/clear` `/help` `/quit` | |
+| `/new` | leave the run on screen so the next line starts a new run with a fresh context; the old run keeps going and `/runs` opens it |
+| `/clear` | clear the notes the TUI printed; the run and the model's context are untouched |
+| `/follow` `/help` `/quit` | |
 
 A live `/model` or `/effort` is the `model` / `effort` intervention kind
 (payload `model` or `role model`): applied on arrival rather than queued

@@ -71,7 +71,26 @@
       (is (or (:do c) (contains? cs (:alias c))) (str n " does something or names a command")))
     (testing "the ones the plan promised"
       (is (every? #(contains? cs %) ["/model" "/effort" "/mode" "/help" "/quit" "/run"
-                                     "/abort" "/resume" "/steer"])))))
+                                     "/abort" "/resume" "/steer" "/new"])))
+    (testing "/clear says it is only the screen, /new is where a fresh run starts"
+      (is (str/includes? (get-in cs ["/clear" :doc]) "model"))
+      (is (= :new (get-in cs ["/new" :do]))))))
+
+(deftest new-leaves-the-run-so-the-next-line-starts-one
+  ;; /new: the run on screen is let go of, so Enter starts a run with a fresh
+  ;; context instead of steering the old one. The old run keeps going.
+  (let [live (-> (st/initial "b") (st/select-run "r1")
+                 (assoc-in [:detail :run :status] "running"))
+        fresh (st/new-run live)]
+    (is (= :submit (st/enter-action live)))
+    (is (nil? (:run-id fresh)))
+    (is (= :start (st/enter-action fresh)))
+    (testing "the runs poll does not pick the newest run back up"
+      (is (nil? (:run-id (st/apply-runs fresh {:ok true :body {:runs [{:id "r1"} {:id "r0"}]}})))))
+    (testing "choosing or starting a run ends it"
+      (let [chosen (st/select-run fresh "r0")]
+        (is (= "r0" (:run-id chosen)))
+        (is (= "r0" (:run-id (st/apply-runs chosen {:ok true :body {:runs [{:id "r1"}]}}))))))))
 
 (deftest what-the-tui-printed-is-a-note-in-the-conversation
   (let [s (st/note-local (st/initial "b") ["one" "two"])]

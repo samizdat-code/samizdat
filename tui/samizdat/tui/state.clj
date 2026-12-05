@@ -317,8 +317,8 @@
         (assoc :runs (vec (:runs body)))
         ;; The server lists newest first, so the first is the one someone
         ;; opening the TUI almost always wants — but never over a choice
-        ;; they already made.
-        (update :run-id #(or % (:id (first (:runs body))))))))
+        ;; they already made, and not after /new let go of the run on purpose.
+        (cond-> (not (:fresh? s)) (update :run-id #(or % (:id (first (:runs body)))))))))
 
 ;; --- what the user does ------------------------------------------------------
 
@@ -331,6 +331,7 @@
   [s run-id]
   (-> s
       (assoc :run-id run-id
+             :fresh? false
              :detail nil
              :branch-id nil
              :branch nil
@@ -343,6 +344,14 @@
              ;; would caption the new run's turn 3 with the old run's words.
              :turn-text {})
       approval-view/reset-run))
+
+(defn new-run
+  "/new: let go of the run on screen so the next line typed starts a run, with
+  a fresh context, instead of steering this one. The run itself is not
+  touched — it keeps going on the server and /runs opens it again. Held
+  against apply-runs' pick of the newest run until a run is chosen or started."
+  [s]
+  (assoc (select-run s nil) :fresh? true))
 
 (defn select-branch
   "A person's choice of branch: the auto-follow in apply-detail leaves it."
