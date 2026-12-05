@@ -194,6 +194,9 @@
                   :also "config/mcp-servers trust rule; per-server :policy before every call"}
    "skill"       {:reach :host-bytes}
    "write_file"  {:reach :host-bytes}
+   ;; Removes a file the run's baseline holds or the run made; the same
+   ;; protected and workflow refusals as a write (karamazov-ruj7).
+   "delete_file" {:reach :host-bytes}
    "edit_file"   {:reach :host-bytes}
    ;; Anchored editing (karamazov-0kk). Same reach as edit_file and confined
    ;; the same way — resolve-under-root, and the run config refused — because

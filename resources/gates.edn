@@ -1128,7 +1128,11 @@
           :entropy-extensions [".clj" ".cljc" ".cljs" ".py" ".js" ".ts" ".jsx" ".tsx" ".c" ".h"
                                ".cc" ".cpp" ".hpp" ".go" ".rs" ".java" ".rb" ".sh"]
           ;; The most of the project's files the unusual-file check reads.
-          :entropy-files 2000}
+          :entropy-files 2000
+          ;; How many standard deviations from the rest a change or a file has
+          ;; to be to count as unusual; the paper's cut-off, which jolt-metrics
+          ;; kept as a constant before 0.8.
+          :z-limit 3}
   :kind :policy :capability-tunable? true
   :provenance ["jolt-metrics"]
   :doc "What :metrics-worse counts, read from jolt-metrics' refactoring queue on each turn
@@ -4355,7 +4359,7 @@
  :eval-bridge
  {:value {:enabled? true
           :tools #{"read_file" "read_digest" "grep" "glob" "lsp" "doc" "recall"
-                   "write_file" "edit_file" "patch" "shell" "run_check" "mcp"}
+                   "write_file" "edit_file" "patch" "delete_file" "shell" "run_check" "mcp"}
           :cells? true
           ;; An eval with the bridge on may run a build through tool/shell, so its own
           ;; default deadline is this rather than the REPL's 10 s.
@@ -4453,6 +4457,54 @@
 
         Not capability-tunable: it is what the project says, not a knob on
         the branch."}
+
+ :memory-links
+ {:value {:enabled? true
+          :tools #{"read_file" "shell" "eval"}
+          :path-args ["path"]
+          :shell-readers ["cat" "head" "tail" "sed" "nl" "less" "more" "bat" "awk" "grep"]
+          :eval-readers ["cat" "head" "tail" "slurp"]
+          :depth 1
+          :max 5
+          :clip-chars 320
+          :skip-pattern-prefixes ["cmd-works:"]}
+  :kind :policy :capability-tunable? false
+  :provenance ["karamazov-81fp"]
+  :doc "MEMORIES LINKED TO THE FILE A BRANCH READS (samizdat.memory.links;
+        prompts/memory-links.md is the prose). After a successful read, the
+        :tool/dispatch cell appends the live memories that name the file, by
+        path or by the namespace it declares, or name a file it imports.
+        Each memory is shown to a branch once.
+
+        Why: the model recalls by words, and a memory worded unlike the task
+        is not found. In a mocked probe (karamazov-81fp notes) GLM recalled
+        in every episode and missed the deciding memory in 8 of 12 with
+        recall alone, and in 7 of 12 with a graph tool it rarely called;
+        listed after the read it was taken up 12 of 12.
+
+        :tools        the calls whose reads count. Every call of a reply
+                      counts, batched ones too.
+        :path-args    a file tool's arguments naming the file read.
+        :shell-readers  programs whose file arguments a shell command reads
+                      (`cat a b`, `sed -n '1,9p' a`). The first live run read
+                      every file with `cat`.
+        :eval-readers code-mode functions whose literal path argument is read.
+        :depth        import hops followed from the file (0: the file only).
+        :max          memories appended per read, nearest file first.
+        :clip-chars   each memory's text is cut here; recall {id} has it all.
+                      320 keeps 85% of real memories whole (mean 234): cut at
+                      120, the first live run lost the sentence that decided
+                      the task and never recalled the rest.
+        :skip-pattern-prefixes  derived memories left out by pattern key:
+                      cmd-works facts name paths because a command did.
+
+        Measured in the harness (evals/memory, GLM, 2026-12-04): on a
+        fixture whose store holds the memory that decides each task, the run
+        with links solved 4 of 4 and saw the deciding memory every time; the
+        same loop without them solved 1 of 4, never saw it and never called
+        recall. On by default since.
+
+        :enabled?     false turns it off: reads come back as they are."}
 
  :cost-fold
  {:value {:enabled? true :cached-weight nil :min-ratio 0.4 :horizon 40}

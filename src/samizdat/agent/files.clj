@@ -996,6 +996,47 @@
     (update result :result str "\n\n" n)
     result))
 
+(defn delete-file
+  "Delete a file, or an empty directory, under the root — only when what it
+  held can be had back (karamazov-ruj7): the run's starting baseline holds
+  it, or the run created it (gitdiff/recoverable). Code mode's `rm` calls
+  this; `rm` itself stays off the shell's allow list, where nothing can tell
+  a scratch file from the operator's uncommitted work. Protected and workflow
+  paths are refused as a write is. :success with :progress?; a refusal
+  deletes nothing."
+  [{:keys [branch root args git-baseline] :as ctx}]
+  (let [path (str (:path args))
+        root (or root ".")]
+    (if (str/blank? path)
+      (miss branch (msg {:needs-path true :tool "delete_file"}))
+      (if-let [abs (resolve-under-root root path)]
+        (let [rel (str/replace (subs (str abs) (count (str (fs/canonicalize root)))) #"^/" "")]
+          (cond
+            (or (str/blank? rel) (run-config? root abs) (hidden? root abs))
+            (miss branch (msg {:protected true :path path}))
+
+            (workflow-refused? ctx root abs)
+            (miss branch (msg {:workflow true :path path}))
+
+            (not (fs/exists? abs))
+            (miss branch (msg {:delete-missing true :path path}))
+
+            (fs/directory? abs)
+            (if (seq (fs/list-dir abs))
+              (miss branch (msg {:delete-not-empty true :path path}))
+              (do (fs/delete abs)
+                  {:result (msg {:deleted true :path path}) :category :success :progress? true :branch branch}))
+
+            :else
+            (if-let [how (gitdiff/recoverable root git-baseline rel)]
+              (do (fs/delete abs)
+                  {:result (msg {:deleted true :path path
+                                 :restore (when (= :baseline how)
+                                            (str "git checkout " git-baseline " -- " rel))})
+                   :category :success :progress? true :branch branch})
+              (miss branch (msg {:delete-unrecoverable true :path path})))))
+        (miss branch (msg {:outside-root true :path path :verb "deleted"}))))))
+
 (defn write-file
   "Write `content` to a file under the root, creating parent directories.
   :success with :progress? — changing the tree is real work. An escaping path

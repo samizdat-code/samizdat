@@ -260,6 +260,12 @@
                    comes back as it was: a bound on a loop, not a decision
                    (karamazov-0e2c.11)."}}
 
+   "src/samizdat/memory/links.clj"
+   {:vocabulary {"(?m)^[ \\t]*(?:from[ \\t]+([\\w.]+)[ \\t]+import[ \\t]+\\(?([\\w \\t,]+)\\)?|import[ \\t]+([\\w.]+))"
+                 "Python's import statement, parsed to find the files a module
+                  imports. `from` and `import` are the language's keywords, not
+                  a vocabulary a project chooses."}}
+
    "src/samizdat/sandbox/sci.clj"
    {:vocabulary {"Could not find namespace ([\\w.\\-]+)"
                  "SCI's own resolution-failure wording, matched to say what

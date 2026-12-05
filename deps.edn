@@ -37,8 +37,8 @@
         ;; bound the gap between chunks rather than the whole response.
         jolt-lang/http-client
         {:git/url "https://github.com/jolt-lang/http-client"
-         :git/tag "v0.1.9"
-         :git/sha "b45e46f7ad9d41a8bc7902659751a2f366013cf7"}
+         :git/tag "v0.1.12"
+         :git/sha "d3572c3020718f3ca7e61687e417d5149bf44e46"}
 
         ;; the HTTP server: HTTP/1.1 over BSD sockets through jolt.ffi, with a
         ;; worker pool (a long request no longer holds /health) and channel
@@ -49,8 +49,8 @@
         ;; and :port 0 picks a free port.
         jolt-lang/ring-chez-adapter
         {:git/url "https://github.com/jolt-lang/ring-chez-adapter"
-         :git/tag "v0.10.1"
-         :git/sha "387cf67ea7b6a8573c6ee6abca6026a45bc3b6bf"}
+         :git/tag "v0.13.0"
+         :git/sha "5e20672793332fc136d124131bb8115c4b36ba5b"}
 
         ;; the HTTP server's routing: a table of route maps, best-match (a
         ;; literal segment beats a parameter), no dependencies of its own.
@@ -82,8 +82,8 @@
         ;; — the :sqlite engine, and the fallback when libdoltlite is absent
         jolt-lang/db
         {:git/url "https://github.com/jolt-lang/db"
-         :git/tag "v0.4.8"
-         :git/sha "2e3673ccbdfb34309953268b9e05d244dea13060"}
+         :git/tag "v0.5.2"
+         :git/sha "8fe8b15ae8f58af967671b20ce6b1a3444d4d4b4"}
 
         ;; nREPL middleware (sessions, interruptible eval, completion, lookup) so
         ;; an editor can drive the running harness. See core/start-nrepl!. The
@@ -93,15 +93,15 @@
         ;; slice (RFC-013, karamazov-3cll.10).
         jolt-lang/nrepl
         {:git/url "https://github.com/jolt-lang/nrepl"
-         :git/tag "v0.4.5"
-         :git/sha "eb33e8b56fb6145d23c6e63f70151b0df7ada41f"}
+         :git/tag "v0.4.6"
+         :git/sha "29c92b7a30824230cb7930064a50a4fb89490db7"}
 
         ;; OpenSSL/SecureRandom shims. http-client pulls this in too; jolt.deps
         ;; reconciles the duplicate libssl/libcrypto natives to a single load.
         jolt-lang/jolt-crypto
         {:git/url "https://github.com/jolt-lang/jolt-crypto"
-         :git/tag "v0.2.1"
-         :git/sha "b9c64853243750ee65815144adfb69cc7ccacfe8"}
+         :git/tag "v0.5.0"
+         :git/sha "94b981cd0ece72d959140d105f4964065f27a4c7"}
 
         ;; statistics: Beta and Gamma posteriors with forgetting, layered
         ;; priors, a forecast ledger, calibration, scoring — the core of
@@ -111,8 +111,8 @@
         ;; gate. Reads source without evaluating it, and has no dependencies of its own.
         io.github.jlt-commons/jolt-metrics
         {:git/url "https://github.com/jlt-commons/jolt-metrics"
-         :git/tag "v0.4.0"
-         :git/sha "e51804d523291d8c7e91d1c9e1432caefb614018"}
+         :git/tag "v0.8.3"
+         :git/sha "4e78d259679405e31441f860149be48fd2705bc0"}
 
         ;; Clojure code intelligence: the syntax check and repair every write
         ;; of Clojure goes through, the project index the lsp tool answers
@@ -125,7 +125,7 @@
         ;; local; move to the release tag that includes both.
         io.github.jlt-commons/jolt-lsp
         {:git/url "https://github.com/jlt-commons/jolt-lsp"
-         :git/sha "5d4ff672a7fe5665e36f963ced008fff660c5297"}
+         :git/tag "v0.6.1" :git/sha "86f85aa8ce7c88456fb8d13bf1bfc843260faea4"}
 
         ;; structural diff of EDN data (editscript, EPL): `adopt show` lists
         ;; what an offered manifest or policy changes path by path rather
@@ -137,8 +137,8 @@
 
         io.github.jlt-commons/augur
         {:git/url "https://github.com/jlt-commons/augur"
-         :git/tag "v0.24.0"
-         :git/sha "cd956a15c1ce344bdc249dd4dd23a292e6e73bf1"}
+         :git/tag "v0.27.0"
+         :git/sha "f1b03680dbc1530a9fa5a47914a0816a48d3f13f"}
 
          org.clojure/data.json
          {:git/url "https://github.com/clojure/data.json"
@@ -151,7 +151,7 @@
          ;; :jolt/min-version above already requires.
          jolt-lang/instaparse
          {:git/url "https://github.com/jolt-lang/instaparse"
-          :git/sha "111fae05f30ea0c4f6b13945d9505901649abc6d"}
+          :git/sha "4a5d8c9056c4f06910db3fab3f74be4a3500bf75"}
 
          ;; Selmer renders every prompt template ({{...}} placeholders). Its
          ;; java.time FormatStyle use needs jolt-lang/time (below); prompts
@@ -161,7 +161,7 @@
         ;; src/mycelium — schema contracts and validation. malli.generator
         ;; hard-requires test.check at namespace load, and mycelium.dev loads
         ;; malli.generator, so test.check rides along in the main deps.
-        metosin/malli {:mvn/version "0.20.3"}
+        metosin/malli {:mvn/version "0.20.4"}
         org.clojure/test.check {:mvn/version "1.1.3"}
 
         ;; src/mycelium/patch — a checked manifest edit writes back over the
@@ -191,8 +191,8 @@
         ;; sleep and timeout never fire and no eval budget holds.
         jlt-commons/ebb
         {:git/url "https://github.com/jlt-commons/ebb"
-         :git/tag "v0.1.5"
-         :git/sha "6bfa3dba7190b991a925cf7fa6ed1a592b5bc860"}
+         :git/tag "v0.1.6"
+         :git/sha "99c054bc6c7d093680820f4cc1c29f26388e00b6"}
 
         ;; SCI: cells and the policy tables' :when forms are evaluated in an
         ;; SCI context that sees only the allowlist in samizdat.sandbox.sci,
@@ -201,6 +201,14 @@
         yogthos/sci
         {:git/url "https://github.com/yogthos/sci.git"
          :git/sha "0784dfcbe81a9469413f6aea7e6c1b9eb12a3cec"}
+
+        ;; relatum: tables and graph algorithms for eval. The project image
+        ;; is started with it too (repl/image.clj nrepl-sdeps, same sha) and
+        ;; its caches are seeded from this one.
+        yogthos/relatum
+        {:git/url "https://github.com/yogthos/relatum"
+         :git/tag "v0.5.0"
+         :git/sha "17bdfc05f8a682484ff4b25be4d1783852a9c393"}
 
         ;; clojure.tools.logging ported to jolt (stderr backend, :info+ default)
         org.clojure/tools.logging
@@ -218,8 +226,8 @@
         ;; load. v0.0.16 holds both.
         jolt-lang/time
         {:git/url "https://github.com/jolt-lang/time"
-         :git/tag "v0.0.16"
-         :git/sha "a6690ca1ae69585681965823959eef33707239ce"}}
+         :git/tag "v0.0.20"
+         :git/sha "e8940a9dd19391fedc85149f74f91d6850940ada"}}
 
  ;; The HTTP server (ring-chez-adapter) binds BSD sockets through the running
  ;; process's own libc symbols, so they must be loaded before it is required.

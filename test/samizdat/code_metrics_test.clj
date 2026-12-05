@@ -154,12 +154,12 @@
 
 (deftest an-unusual-change-stands-out-from-the-history
   (let [history (mapv (fn [d] {:delta d}) (take 40 (cycle [0.1 -0.2 0.15 -0.05 0.2])))]
-    (is (nil? (cm/unusual history 0.1)) "an ordinary change")
-    (let [u (cm/unusual history 25.0)]
+    (is (nil? (cm/unusual history 0.1 (:z-limit policy))) "an ordinary change")
+    (let [u (cm/unusual history 25.0 (:z-limit policy))]
       (is (> (:z u) 3))
       (is (= 40 (:commits u))))
-    (is (some? (cm/unusual history -25.0)) "a removal counts too")
-    (is (nil? (cm/unusual (take 5 history) 25.0)) "too little history to tell")))
+    (is (some? (cm/unusual history -25.0 (:z-limit policy))) "a removal counts too")
+    (is (nil? (cm/unusual (take 5 history) 25.0 (:z-limit policy))) "too little history to tell")))
 
 (deftest the-change-entropy-is-over-source-files
   (let [policy {:extensions [".clj"]}
@@ -213,9 +213,9 @@
 (deftest a-file-unlike-the-project-is-named
   (let [sources (merge (into {} (for [i (range 15)] [(str "src/p" i ".clj") (ordinary-file i)]))
                        {"src/odd.clj" (odd-file)})]
-    (is (= ["src/odd.clj"] (map :path (cm/unusual-files-in sources ["src/odd.clj" "src/p1.clj"]))))
-    (is (empty? (cm/unusual-files-in sources ["src/p1.clj"])) "only changed files count")
-    (is (empty? (cm/unusual-files-in (select-keys sources ["src/p1.clj" "src/odd.clj"]) ["src/odd.clj"]))
+    (is (= ["src/odd.clj"] (map :path (cm/unusual-files-in sources ["src/odd.clj" "src/p1.clj"] (:z-limit policy)))))
+    (is (empty? (cm/unusual-files-in sources ["src/p1.clj"] (:z-limit policy))) "only changed files count")
+    (is (empty? (cm/unusual-files-in (select-keys sources ["src/p1.clj" "src/odd.clj"]) ["src/odd.clj"] (:z-limit policy)))
         "too few files to tell")))
 
 (deftest an-unusual-file-is-read-from-a-real-tree

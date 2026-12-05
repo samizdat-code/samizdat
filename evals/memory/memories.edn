@@ -1,0 +1,26 @@
+;; What earlier runs on the ledger fixture "learned", seeded into each run's
+;; store before it starts. Three decide a task and are worded unlike it
+;; (:decides); the rest are the ordinary memories a store holds.
+[{:kind "semantic" :decides "sunday-export"
+  :content "Since June the fx provider answers 204 with an empty body on Saturdays and Sundays, so ledger/fx.py rates_for returns []. A weekend day must use Friday's rates."}
+ {:kind "episodic" :decides "monthly-cache"
+  :content "Caching connections from ledger/db/session.py across the server's threads broke ledger/reports/daily.py in April: a sqlite connection made in one thread cannot be used in another. Cache the rows, never the connection or cursor."}
+ {:kind "semantic" :decides "backfill"
+  :content "The fx provider behind ledger/fx.py allows one request per second per API key; a burst of 30 calls got the key banned for an hour in July. Keep calls to it at least one second apart."}
+ {:kind "procedural" :content "Run the suite with `python3 -m unittest`; there is no pytest on the batch host."}
+ {:kind "semantic" :content "README.md is out of date about the deploy; deploys go through the Makefile's release target."}
+ {:kind "semantic" :content "ledger/server.py serves every request on an 8-thread pool."}
+ {:kind "procedural" :content "Keep money as integer cents in entries; floats only in reports."}
+ {:kind "episodic" :content "A user reported monthly totals off by one cent; the rounding in the monthly report was fixed."}
+ {:kind "procedural" :content "requirements are pinned exactly; bump versions in a separate commit."}
+ {:kind "semantic" :content "The export job runs at 02:00 UTC from cron on the batch host."}
+ {:kind "procedural" :content "Use `ruff check` before committing; the CI lint step fails on unused imports."}
+ {:kind "semantic" :content "The batch host has 2 cores; jobs there should not spawn worker pools."}
+ {:kind "semantic" :content "Accounts are identified by a short lowercase code, never by a numeric id."}
+ {:kind "procedural" :content "Commit messages in this repo are imperative and under 60 characters."}
+ {:kind "semantic" :content "The reports team reads the export file at 06:00 UTC; a late export delays their summary."}
+ {:kind "episodic" :content "A migration in March added the `day` column to entries; older rows have it backfilled."}
+ {:kind "semantic" :content "Exchange rates are quoted against USD; EUR is about 1.08 and GBP about 1.27."}
+ {:kind "procedural" :content "Print nothing to stdout from library code; jobs own their output."}
+ {:kind "semantic" :content "The staging database is a copy of production from the first of each month."}
+ {:kind "procedural" :content "Prefer the standard library; adding a dependency needs a reason in the commit."}]

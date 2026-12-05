@@ -94,7 +94,7 @@ eval({code, timeout_ms?, reload?, restart?, wait?, abort?})
     (sh* ...) → {:exit :out :err}; (cat f) (head f n) (tail f n) → text;
     (ls d) (glob "src/**/*.clj") → paths; (grep #"re" path?) → ["path:line:text"];
     (stat p) (exists? p); (spit f s) (edit f old new), checked like write_file;
-    (mkdir d) (mv a b) (cp a b) (rm f); (curl url opts) → {:status :body};
+    (mkdir d) (mv a b) (cp a b) (rm f), which deletes through delete_file; (curl url opts) → {:status :body};
     (json s) (json-str x); background processes: (process/start "cmd") →
     {:pid :log} (process/output pid n) (process/wait pid ms) (process/list)
     (process/stop pid) (process/poll-url url {:status 200}) (process/poll-until
@@ -342,6 +342,10 @@ write_file({path, content})
     Write a whole file in the project, creating directories as needed.
     Overwrites. Use this for NEW files; to change an existing file, prefer
     edit_file so you don't have to reproduce the whole thing.
+delete_file({path})
+    Delete a file, or an empty directory, that can be had back: one the run's
+    starting state holds (the reply says how to restore it) or one this run
+    created. Anything older that git cannot give back is refused and left.
 edit_file({path, old_text, new_text, replace_all?})
     Replace old_text with new_text in a file. old_text must match exactly
     (whitespace tolerated per line). If it appears more than once, you get the

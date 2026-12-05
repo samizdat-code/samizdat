@@ -39,6 +39,18 @@
 
 (def ^:private image-cmd ["jolt" "-Sdeps" image/nrepl-sdeps "nrepl-server" "--no-port-file" "7888"])
 
+;; The image is started with these libraries merged over the project's deps,
+;; and is seeded from the harness's caches (seed-dirs), so every one has to be
+;; pinned at the same sha in samizdat's deps.edn: a library only the image
+;; names is not in the cache a task container seeds from.
+(deftest the-image-s-libraries-are-pinned-the-same-in-deps-edn
+  (let [image-deps (:deps (read-string image/nrepl-sdeps))
+        deps (:deps (read-string (slurp "deps.edn")))]
+    (is (contains? image-deps 'yogthos/relatum) "relatum is offered to eval")
+    (doseq [[lib coord] image-deps]
+      (is (= (:git/sha coord) (get-in deps [lib :git/sha]))
+          (str lib " is pinned differently in deps.edn")))))
+
 (deftest spawn-argv-wraps-for-the-backend
   ;; The image runs the harness's own nrepl (with interruptible-eval) merged
   ;; over the project's deps, so a runaway eval is interrupted, not killed.
@@ -106,6 +118,13 @@
             (is (:ok r))
             (is (str/includes? (str (:value r)) (str (fs/canonicalize root)))
                 "the image's cwd is not the project root")))
+
+        (testing "relatum is on the image's classpath, so eval can compute over a graph"
+          (is (= "[1 2 3]"
+                 (:value (image/eval-in im "(do (require 'relatum.graph)
+                                               (:path (relatum.graph/shortest-path
+                                                       (relatum.graph/graph [{:src 1 :dst 2} {:src 2 :dst 3}])
+                                                       1 3)))")))))
 
         (testing "the project's own files are readable — this is the point of it"
           (is (= "\"asset-ok\""

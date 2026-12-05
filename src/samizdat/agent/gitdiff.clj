@@ -232,6 +232,21 @@
   [baseline]
   (and (some? baseline) (not (str/starts-with? (str baseline) "-"))))
 
+(defn recoverable
+  "How the file at root-relative `path` could be had back if it were deleted
+  now: :baseline when the run's starting `baseline` holds it (a whole-tree
+  commit, untracked files included), :created when it is not there and git
+  does not ignore it, so the baseline would have taken it had it existed:
+  the run made it. nil when neither holds — an ignored file that predates the
+  run, or a root git cannot answer for."
+  [root baseline path]
+  (when (and (git-project? root) (rev? baseline) (not (str/starts-with? (str path) "-")))
+    (cond
+      (seq (some-> (git root "ls-tree" "--name-only" baseline "--" (str path)) str/trim))
+      :baseline
+      (nil? (git root "check-ignore" "-q" "--" (str path)))
+      :created)))
+
 (def ^:private project-state
   "The harness's own directory: the live database and the project's workflow.
   Never part of the work, and overwriting it would corrupt an open database."

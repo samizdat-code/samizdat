@@ -112,10 +112,11 @@
 (defn unusual
   "{:z :delta :commits} when `delta` is unusual against the entropy changes of
   the `history` commits, nil when it is not or there is too little history to
-  tell (metrics.entropy/min-history). Pure."
-  [history delta]
+  tell (metrics.entropy/min-history); unusual is more than `limit` deviations
+  either way. Pure."
+  [history delta limit]
   (let [z (last (entropy/z-scores (conj (mapv :delta history) delta)))]
-    (when (entropy/unusual? z)
+    (when (entropy/unusual? z limit)
       {:z z :delta delta :commits (count history)})))
 
 (defonce ^:private histories (atom {}))
@@ -134,14 +135,15 @@
 (defn unusual-change
   "`unusual` for the change in `root` since `baseline`, with the :files it
   touched, or nil when it is not unusual or that cannot be told. Never throws."
-  [root baseline {:keys [max-files] :as policy}]
+  [root baseline {:keys [max-files z-limit] :as policy}]
   (try
     (when-let [paths (seq (take max-files (filter #(entropy-source? policy %)
                                                   (gitdiff/changed-files root baseline))))]
       (when-let [u (unusual (history-of root baseline policy)
                             (change-entropy policy
                                             (into {} (map (juxt identity #(gitdiff/file-at root baseline %))) paths)
-                                            (read-texts root paths)))]
+                                            (read-texts root paths))
+                            z-limit)]
         (assoc u :files (vec paths))))
     (catch Throwable _ nil)))
 
@@ -153,14 +155,14 @@
 
 (defn unusual-files-in
   "The paths among `changed` whose vocabulary is unusual for the project, as
-  [{:path :z}] most surprising first; `sources` is the project's {path text}.
-  Pure."
-  [sources changed]
+  [{:path :z}] most surprising first; `sources` is the project's {path text},
+  and unusual is more than `limit` deviations above the rest. Pure."
+  [sources changed limit]
   (let [ps (vec (keys sources))
         scored (mapv (fn [p s] {:path p :surprisal s})
                      ps (entropy/surprisals (mapv #(entropy/word-counts (get sources %)) ps)))
         changed (set changed)]
-    (vec (for [f (entropy/unusual-files scored)
+    (vec (for [f (entropy/unusual-files scored limit)
                :when (contains? changed (:path f))]
            (select-keys f [:path :z])))))
 
@@ -168,11 +170,11 @@
   "`unusual-files-in` for the files `root` changed since `baseline`, against the
   project's source files, or nil when none stands out or it cannot tell. Never
   throws."
-  [root baseline {:keys [max-files entropy-files] :as policy}]
+  [root baseline {:keys [max-files entropy-files z-limit] :as policy}]
   (try
     (when-let [changed (seq (take max-files (filter #(entropy-source? policy %)
                                                     (gitdiff/changed-files root baseline))))]
       (let [all (cond->> (filter #(entropy-source? policy %) (gitdiff/project-files root))
                   entropy-files (take entropy-files))]
-        (not-empty (unusual-files-in (read-texts root all) changed))))
+        (not-empty (unusual-files-in (read-texts root all) changed z-limit))))
     (catch Throwable _ nil)))

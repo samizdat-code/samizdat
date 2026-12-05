@@ -45,6 +45,7 @@
             [samizdat.agent.gates]
             [samizdat.agent.infer]
             [samizdat.agent.instructions]
+            [samizdat.memory.links]
             [samizdat.agent.judge]
             [samizdat.agent.reflect]
             [samizdat.agent.live]
