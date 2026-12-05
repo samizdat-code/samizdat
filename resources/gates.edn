@@ -3207,6 +3207,19 @@
                          the outcome but nowhere in the source. A refused
                          revision is journaled with why and changes nothing."}
 
+ :log-recall
+ {:value {:enabled? true :limit 5 :snippet-tokens 24 :run-chars 8}
+  :kind :policy :capability-tunable? false
+  :provenance ["karamazov-96i0"]
+  :doc "recall also searches past runs' raw turns (store.logsearch) and lists
+        the closest :limit, each as the text around the match (:snippet-tokens,
+        FTS5 caps it at 64) and the fetch_turn call that opens it, the run
+        named by its first :run-chars. Distilled memory is a guess made at run
+        end about what a later run will ask; the log is what happened, and
+        the measured gain from searching it over distilling is largest on
+        mid-tier models (hatchery.build, 2026-12-02). A branch that read
+        outside content is pointed at, its text withheld until opened."}
+
  :journal-recall
  {:value {:limit 8 :preview-chars 220 :max-limit 60
           :max-query-chars 1000 :max-terms 12}

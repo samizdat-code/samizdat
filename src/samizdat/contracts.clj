@@ -106,5 +106,6 @@
    :fields {:turn {:type :any :description "Turn number, or tN"}
             :query {:type :non-blank-string :description "Literal turn search"}
             :branch {:type :non-blank-string}
+            :run {:type :non-blank-string :description "Run id or prefix"}
             :limit {:type :int}
             :before {:type :int}}})

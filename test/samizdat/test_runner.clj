@@ -115,6 +115,7 @@
             [samizdat.tasks-test]
             [samizdat.kernel-write-test]
             [samizdat.knowledge-test]
+            [samizdat.log-recall-test]
             [samizdat.export-test]
             [samizdat.messages-test]
             [samizdat.prompt-test]
@@ -492,6 +493,7 @@
     samizdat.tasks-test
     samizdat.kernel-write-test
     samizdat.knowledge-test
+    samizdat.log-recall-test
     samizdat.export-test
     samizdat.messages-test
     samizdat.prompt-test

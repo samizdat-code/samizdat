@@ -11,6 +11,7 @@
   progress, and a run that searches before every claim would farm the
   counter."
   (:require [clojure.string :as str]
+            [samizdat.agent.gates :as gates]
             [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.lexicon :as lexicon]
             [samizdat.agent.tools.base :as base]
@@ -19,11 +20,50 @@
             [samizdat.store.evidence :as evidence]
             [samizdat.store.journal :as journal]
             [samizdat.store.knowledge :as knowledge]
+            [samizdat.store.logsearch :as logsearch]
             [samizdat.prompt :as prompt]))
 
 (defn- msg [ctx] (prompt/render "memory-tool" ctx))
 
 (def ^:private usage (delay (msg {:usage true})))
+
+(defn- short-run
+  "A run id cut to the prefix fetch_turn takes."
+  [run-id]
+  (let [n (long (:run-chars (gates/threshold :log-recall)))
+        r (str run-id)]
+    (subs r 0 (min n (count r)))))
+
+(defn- source-line
+  "Where a memory was written from, as the fetch_turn call that opens it, or
+  nil when the row does not say. A memory is a claim about turns; naming them
+  lets a reader check the claim in one call instead of trusting it."
+  [{:keys [run_id source_branch source_turn_from source_turn_to]}]
+  (when (and run_id source_branch source_turn_from)
+    (prompt/render "log-recall"
+                   {:source true :run (short-run run_id) :branch source_branch
+                    :turn source_turn_from
+                    :to (when (and source_turn_to (not= source_turn_to source_turn_from))
+                          source_turn_to)})))
+
+(defn- log-hits
+  "Past runs' turns matching `query`, as the reader sees them; [] when
+  gates.edn :log-recall is off or the search cannot run. A hit from a branch
+  that carried a flow label keeps its pointer and loses its text: recall
+  shows these unasked, and the label is taken by opening the turn, not by
+  searching."
+  [{:keys [conn run-id]} query]
+  (let [{:keys [enabled? limit snippet-tokens]} (gates/threshold :log-recall)]
+    (if-not (and enabled? conn (pos? (long (or limit 0))))
+      []
+      (->> (try (logsearch/search conn {:query query :exclude-run run-id
+                                        :limit limit :snippet-tokens snippet-tokens})
+                (catch Throwable _ []))
+           (mapv (fn [{:keys [run_id branch_id turn tool_name created_at snippet]}]
+                   {:run (short-run run_id) :branch branch_id :turn turn :tool tool_name
+                    :date (or (re-find #"^\d{4}-\d{2}-\d{2}" (str created_at)) (str created_at))
+                    :snippet (str/trim (str/replace (str snippet) #"\s+" " "))
+                    :withheld (some? (flow/encode (flow/label-at-rest conn run_id branch_id)))}))))))
 
 (defn- memory-line
   "One memory as the model reads it, with the two numbers that say why it is
@@ -55,6 +95,7 @@
                    (knowledge/completion-claim?
                     (:content m) (lexicon/wordlist :completion-claim)))
           (str "\n    ↳ " (prompt/prompt "memory-stale-completion")))
+        (source-line m)
         (when delivery
           (msg (assoc delivery :status-change true))))))
 
@@ -194,6 +235,7 @@
     (if-let [miss (base/missing ctx :query)]
       (base/malformed branch (str miss "\n\n" @usage))
       (let [rows (knowledge/recall conn (base/arg ctx :query))
+            hits (log-hits ctx (base/arg ctx :query))
             ;; WHAT WAS ASKED AND WHAT CAME BACK (karamazov-ei6t.2). Recall was
             ;; called exactly twice per run in each of three live runs of 167,
             ;; 203 and 219 turns, and nothing recorded what it returned — so a
@@ -211,6 +253,7 @@
                                  {:branch-id (:id branch)
                                   :data {:query (str (base/arg ctx :query))
                                          :returned (count rows)
+                                         :log-hits (count hits)
                                          :ids (mapv :id rows)
                                          :live (knowledge/live-count conn)
                                          :turn (:turn ctx)}})
@@ -218,6 +261,7 @@
         ;; Reading them takes what their writers had read.
         (flow/receive! ctx (map :flow rows) "recall")
         (base/ok branch
+                 (str
                  (cond
                    (seq rows)
                    (str/join "\n" (map (fn [row]
@@ -236,4 +280,8 @@
 
                    :else
                    (msg {:no-match true :query (base/arg ctx :query)
-                         :live (knowledge/live-count conn)})))))))
+                         :live (knowledge/live-count conn)}))
+                 ;; The log after the memories: what earlier runs did, for
+                 ;; the question no memory was written to answer.
+                 (when (seq hits)
+                   (prompt/render "log-recall" {:hits hits}))))))))

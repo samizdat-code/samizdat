@@ -66,7 +66,7 @@
     (catch Throwable e
       (log/warn "knowledge: indexing" id "failed:" (ex-message e)))))
 
-(defn- fts-query
+(defn fts-query
   "Free text as an FTS5 OR query. FTS5 treats several characters as
   operators, so raw model prose is not a safe query string — the same
   quoting the failure log and the shared-artifact pool do."

@@ -244,6 +244,16 @@
           (swap! labels assoc k l)
           l))))
 
+(defn label-at-rest
+  "The label of branch `bid` of `run-id` for a reader in ANOTHER run: the
+  live one when this process holds it, else folded from the journal without
+  caching it — a past run never ends again, so `forget-run!` would never
+  drop the entry `label-of` would leave."
+  [conn run-id bid]
+  (or (get @labels [run-id (str bid)])
+      (try (from-journal conn run-id bid)
+           (catch Throwable _ (meet top uncertain-label)))))
+
 (declare observe!*)
 
 (defn observe!
