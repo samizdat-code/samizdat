@@ -170,6 +170,7 @@
             [samizdat.agent.code-metrics]
             [samizdat.store.captures]
             [samizdat.store.knowledge]
+            [samizdat.store.logsearch]
             [samizdat.store.evidence]
             [samizdat.store.diagnoses]
             [samizdat.store.executions]
