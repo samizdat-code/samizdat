@@ -323,6 +323,7 @@
    :form-miss "prompts/form-miss.md"
    :forms-since-read "prompts/forms-since-read.md"
    :memory-links "prompts/memory-links.md"
+   :log-recall "prompts/log-recall.md"
    :change-groups "prompts/change-groups.md"
    :eval-hint "prompts/eval-hint.md"
    :eval-form-failed "prompts/eval-form-failed.md"

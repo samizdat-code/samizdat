@@ -1397,7 +1397,16 @@
    "UPDATE tasks SET seq = rowid"
    "CREATE INDEX IF NOT EXISTS idx_tasks_seq ON tasks(seq)"])
 
+(def v67
+  "THE RAW LOG, SEARCHABLE ACROSS RUNS (karamazov-96i0): turns_fts over what
+  each turn showed — tool name, arguments, what the model said, the result —
+  never its reasoning. Standalone like code_chunks_fts, its rowid the turn's
+  id. Not backfilled here: turns is the largest table a project has, so
+  samizdat.store.logsearch indexes what is past the highest rowid it holds
+  on each search instead, which covers old rows and new ones the same way."
+  ["CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(body)"])
+
 (def migrations
   "Ordered. Index 0 is migration 1; PRAGMA user_version holds the count applied."
   [v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 v20 v21 v22 v23 v24
-   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65 v66])
+   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65 v66 v67])

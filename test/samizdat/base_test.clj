@@ -531,6 +531,14 @@
    "src/samizdat/store/db.clj"
    {:threshold {120 "Busy-timeout clamp for SQLite."}}
 
+   "src/samizdat/store/logsearch.clj"
+   {:threshold
+    {500 "Rows per transaction when turns_fts catches up: a batch size for
+          the indexing loop, which changes how long one lock is held and
+          nothing about what is indexed or found."
+     64 "FTS5's own ceiling on snippet() tokens: the library refuses more,
+         so this clamps the gates.edn :log-recall value to what it can do."}}
+
    "src/samizdat/agent/webfetch.clj"
    {:threshold
     {3 "The URL-as-channel limits (karamazov-yvkc): the third short extension

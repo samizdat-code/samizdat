@@ -739,7 +739,10 @@ recall({query}) or recall({id})
     standing (sN.NN) and word-match rank (m1 = closest); high standing on a
     distant match was lifted by its record, not fit: weigh it against the
     task. Recalling reinforces. `{id}`: one memory in full (expands a
-    breadcrumb entry).
+    breadcrumb entry). Below the memories, the closest turns from PAST
+    RUNS' raw logs: what was actually run and seen, each with the
+    fetch_turn call that opens it. A memory written from turns names them
+    the same way: open them to check it.
 outcome({id, worked})
     Whether acting on a memory helped. The only signal of usefulness rather
     than popularity. Report a WRONG one too.
@@ -761,7 +764,8 @@ message({action, ...})
 
 Knowledge is for facts worth recalling, not work in flight. Remember what
 you established: a measured number, an incantation that worked, a dead end
-and why. Recall before re-deriving.
+and why. Recall before re-deriving: an earlier run may have hit the same
+error, schema or command, and its log answers questions no memory recorded.
 
 ### Breadcrumb index
 
@@ -779,6 +783,9 @@ fetch_turn({turn, branch?})
     Reopen an earlier turn (t1, t2, ...): the call, what was said, what came
     back. Yours by default; `branch` reads another branch's (opens a failure a
     health report names).
+fetch_turn({run, turn, branch?})
+    Open a turn from a PAST run, as recall's log hits print it. Reading a
+    turn whose branch read outside content takes that on.
 fetch_turn({query, branch?, limit?, before?})
     Find turns by literal text in calls, answers, results or tool names
     (not reasoning); bounded previews, newest first; `before` pages back.

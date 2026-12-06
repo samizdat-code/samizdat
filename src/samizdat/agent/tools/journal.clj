@@ -11,6 +11,7 @@
             [samizdat.contracts :as contracts]
             [samizdat.security.flow :as flow]
             [samizdat.prompt :as prompt]
+            [samizdat.store.db :as db]
             [samizdat.store.journal :as journal]
             [samizdat.store.runs :as runs]
             [samizdat.llm.message :as message]))
@@ -98,6 +99,62 @@
                              :branch bid :rows rows
                              :more (and (pos? limit) (= limit (count rows)))}))))
 
+(defn- render-turn
+  "One journal turn as fetch_turn shows it. `run-id` is the run it is read
+  from, which names itself in the header when it is not the reader's."
+  [conn run-id bid branch t & [{:keys [run-label]}]]
+  (str "t" (:turn t)
+       (when (or run-label (not= bid (:id branch))) (str " [" (when run-label (str run-label " ")) bid "]"))
+       " " (:tool_name t)
+       " → " (or (:category t) "neutral")
+       (when (seq (str (:args t))) (str "\n\nARGUMENTS\n" (:args t)))
+       ;; Reasoning is stripped: it is 96% of stored assistant text
+       ;; and is dropped from every prior turn on the way to the
+       ;; wire anyway. Reloading it here would undo that in one call.
+       (when-let [said (some-> (:assistant_text t)
+                               message/strip-think-blocks
+                               not-empty)]
+         (str "\n\n" (if run-label "WHAT WAS SAID" "WHAT YOU SAID") "\n" said))
+       "\n\nRESULT\n" (:result t)
+       ;; The calls this turn batched before its last (migration
+       ;; v65), named: their own rows are not the turn.
+       (str/trimr (prompt/render "fetch-turn-batched"
+                                 ;; not-empty: an empty vector is truthy to
+                                 ;; Selmer's `if`, which printed the heading
+                                 ;; under every turn that batched nothing.
+                                 {:calls (not-empty (journal/batched-calls
+                                                     conn run-id (str (:branch_id t)) (:turn t)))}))))
+
+(defn- fetch-past-turn
+  "fetch_turn({run, turn, branch?}): a turn from ANOTHER run, the pointer
+  recall's log hits hand out (karamazov-96i0). The run is named by id or a
+  prefix of one; the branch may be left out when only one branch of that run
+  has the turn. Reading it takes what that branch had read."
+  [{:keys [branch conn] :as ctx} raw-run]
+  (let [raw (str/trim (str (base/arg ctx :turn)))
+        n (parse-long (str/replace raw #"^t" ""))
+        ids (when conn (mapv :id (db/fetch conn ["SELECT id FROM runs WHERE id LIKE ? LIMIT 2"
+                                                 (str raw-run "%")])))
+        rid (when (= 1 (count ids)) (first ids))
+        named (some-> (base/arg ctx :branch) str str/trim not-empty)
+        hits (when (and rid n)
+               (if named
+                 (when-let [t (journal/branch-turn conn rid named n)] [[named t]])
+                 (keep (fn [r] (when-let [t (journal/branch-turn conn rid (str (:id r)) n)]
+                                 [(str (:id r)) t]))
+                       (runs/branches conn rid))))]
+    (if (not= 1 (count hits))
+      (base/malformed branch
+                      (prompt/render "fetch-turn-miss"
+                                     {:past true :run raw-run :turn raw :branch named
+                                      :no-run (nil? rid) :ambiguous-run (< 1 (count ids))
+                                      :branches (when (and rid (nil? named) (seq hits))
+                                                  (str/join ", " (map first hits)))}))
+      (let [[bid t] (first hits)]
+        (flow/receive! ctx [(flow/encode (flow/label-at-rest conn rid bid))] "fetch_turn")
+        (base/ok branch (render-turn conn rid bid branch t
+                                     {:run-label (str "run " raw-run)}))))))
+
 (defmethod base/run-tool "fetch_turn" [{:keys [branch conn run-id] :as ctx}]
   ;; The other half of compaction. Unloading a branch's early turns to one
   ;; line each is only honest if a line can be opened again; before this,
@@ -107,6 +164,9 @@
   ;; nothing, and reporting success would clear the failure count.
   (or (when-let [problem (contracts/problem contracts/fetch-turn-contract (:args ctx))]
         (base/malformed branch problem))
+  (if-let [past (and (some? (base/arg ctx :turn))
+                     (some-> (base/arg ctx :run) str str/trim not-empty))]
+    (fetch-past-turn ctx past)
   (if-let [query (and (nil? (base/arg ctx :turn))
                       (some-> (base/arg ctx :query) str str/trim not-empty))]
     (fetch-turn-search ctx query)
@@ -152,25 +212,7 @@
             (when (not= bid (:id branch))
               (flow/receive! ctx [(flow/encode (flow/label-of (assoc ctx :branch {:id bid})))]
                              "fetch_turn"))
-            (base/ok branch
-               (str "t" (:turn t)
-                    (when (not= bid (:id branch)) (str " [" bid "]"))
-                    " " (:tool_name t)
-                    " → " (or (:category t) "neutral")
-                    (when (seq (str (:args t))) (str "\n\nARGUMENTS\n" (:args t)))
-                    ;; Reasoning is stripped: it is 96% of stored assistant text
-                    ;; and is dropped from every prior turn on the way to the
-                    ;; wire anyway. Reloading it here would undo that in one call.
-                    (when-let [said (some-> (:assistant_text t)
-                                            message/strip-think-blocks
-                                            not-empty)]
-                      (str "\n\nWHAT YOU SAID\n" said))
-                    "\n\nRESULT\n" (:result t)
-                    ;; The calls this turn batched before its last (migration
-                    ;; v65), named: their own rows are not the turn.
-                    (str/trimr (prompt/render "fetch-turn-batched"
-                                              {:calls (journal/batched-calls
-                                                       conn run-id (str (:branch_id t)) (:turn t))})))))))))))
+            (base/ok branch (render-turn conn run-id bid branch t))))))))))
 
 (defmethod base/run-tool "context_edit" [{:keys [branch run-id args]}]
   (try
