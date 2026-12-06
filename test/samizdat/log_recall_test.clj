@@ -54,7 +54,10 @@
       (is (empty? (logsearch/search c {:query "zebra" :limit 5}))))
     (testing "a turn recorded after the last search is found by the next one"
       (turn! c old "T0" 3 "shell" "{}" "quokka appears late")
-      (is (= [3] (mapv :turn (logsearch/search c {:query "quokka" :limit 5})))))))
+      (is (= [3] (mapv :turn (logsearch/search c {:query "quokka" :limit 5})))))
+    (testing "words match across inflection: a task says Sunday, the log said Sundays"
+      (turn! c old "T0" 4 "shell" "{}" "the provider answers 204 on Saturdays and Sundays")
+      (is (= [4] (mapv :turn (logsearch/search c {:query "fails every Sunday" :limit 5})))))))
 
 (defn- run-tool [c rid tool args]
   (tools/run-tool {:branch (state/new-branch {:id "B" :problem "p"})
@@ -134,3 +137,25 @@
                                                 (assoc (real k) :enabled? false)
                                                 (real k)))]
           (is (nil? (#'samizdat.agent.loop/learned-block c nxt))))))))
+
+(deftest the-opening-block-shows-past-turns-matching-the-task
+  (let [{:keys [c old]} (two-runs)
+        _ (runs/finish-run! c old :completed "41.5")
+        _ (Thread/sleep 5)
+        nxt (runs/start-run! c {:problem "Report the average prc_v2 per category"})
+        {:keys [text log]} (#'samizdat.agent.loop/learned-block c nxt)]
+    (is (str/includes? text "FROM PAST RUNS"))
+    (is (str/includes? text "prc_v2 is the live column")
+        "the matching turn's text, unasked: a model that never calls recall still sees it")
+    (is (str/includes? text (str "fetch_turn({\"run\": \"" (subs old 0 8) "\", \"branch\": \"T0\", \"turn\": 2})")))
+    (is (some #{{:run old :branch "T0" :turn 2}} log)
+        "what was shown is returned, for the caller to journal as exposed")
+    (testing "a task that matches nothing in the log shows no hits"
+      (let [other (runs/start-run! c {:problem "zzqx frobnicate"})]
+        (is (not (str/includes? (str (:text (#'samizdat.agent.loop/learned-block c other))) "FROM PAST RUNS")))))
+    (testing "off in gates.edn, no hits"
+      (let [real gates/threshold]
+        (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)
+                                                (assoc (real k) :opening-limit 0)
+                                                (real k)))]
+          (is (not (str/includes? (:text (#'samizdat.agent.loop/learned-block c nxt)) "FROM PAST RUNS"))))))))

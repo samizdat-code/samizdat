@@ -46,21 +46,22 @@
                     :to (when (and source_turn_to (not= source_turn_to source_turn_from))
                           source_turn_to)})))
 
-(defn- log-hits
+(defn log-hits
   "Past runs' turns matching `query`, as the reader sees them; [] when
-  gates.edn :log-recall is off or the search cannot run. A hit from a branch
+  gates.edn :log-recall is off or the search cannot run. `over` replaces
+  the gate's :limit and :snippet-tokens (the opening block's own). A hit from a branch
   that carried a flow label keeps its pointer and loses its text: recall
   shows these unasked, and the label is taken by opening the turn, not by
   searching."
-  [{:keys [conn run-id]} query]
-  (let [{:keys [enabled? limit snippet-tokens]} (gates/threshold :log-recall)]
+  [{:keys [conn run-id]} query & [over]]
+  (let [{:keys [enabled? limit snippet-tokens]} (merge (gates/threshold :log-recall) (into {} (remove (comp nil? val)) over))]
     (if-not (and enabled? conn (pos? (long (or limit 0))))
       []
       (->> (try (logsearch/search conn {:query query :exclude-run run-id
                                         :limit limit :snippet-tokens snippet-tokens})
                 (catch Throwable _ []))
            (mapv (fn [{:keys [run_id branch_id turn tool_name created_at snippet]}]
-                   {:run (short-run run_id) :branch branch_id :turn turn :tool tool_name
+                   {:run (short-run run_id) :run-id run_id :branch branch_id :turn turn :tool tool_name
                     :date (or (re-find #"^\d{4}-\d{2}-\d{2}" (str created_at)) (str created_at))
                     :snippet (str/trim (str/replace (str snippet) #"\s+" " "))
                     :withheld (some? (flow/encode (flow/label-at-rest conn run_id branch_id)))}))))))

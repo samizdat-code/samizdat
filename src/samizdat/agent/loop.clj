@@ -41,6 +41,7 @@
             [samizdat.agent.code-lint :as code-lint]
             [samizdat.agent.code-metrics :as code-metrics]
             [samizdat.agent.tools.files :as files-tools]
+            [samizdat.agent.tools.knowledge :as knowledge-tools]
             [samizdat.cancel :as cancel]
             [samizdat.repl.route :as route]
             [samizdat.security.exposure :as exposure]
@@ -440,10 +441,18 @@
           errors (seq (:errors (journal/last-note conn (:id prev) :distilled)))
           ;; Its turns are searchable from recall (karamazov-96i0), which a
           ;; model will not try unless it knows there is something there.
-          log? (and (:enabled? (gates/threshold :log-recall))
-                    (journal/any-turns? conn (:id prev)))]
+          {:keys [enabled? opening-limit opening-snippet-tokens]} (gates/threshold :log-recall)
+          log? (and enabled? (journal/any-turns? conn (:id prev)))
+          ;; ...and is never searched by a model that does not think to:
+          ;; GLM made no recall call in any measured run (evals/memory). So
+          ;; the turns closest to the task statement come unasked.
+          hits (when (and log? (pos? (long (or opening-limit 0))))
+                 (not-empty (knowledge-tools/log-hits
+                             {:conn conn :run-id run-id}
+                             (:problem (runs/get-run conn run-id))
+                             {:limit opening-limit :snippet-tokens opening-snippet-tokens})))]
       (when (or rows errors log?)
-        {:text (prompt/render "learned-since"
+        {:text (str (prompt/render "learned-since"
                               {:run (str (:id prev))
                                :log log?
                                ;; Whose word each is (the memory trap, 2611.07554v1).
@@ -456,7 +465,9 @@
                                ;; empty vector as true, which announced a
                                ;; LOST distillation under every block.
                                :errors (some-> errors vec)})
-         :ids (mapv :id rows)}))))
+                    (when hits (prompt/render "log-recall" {:hits hits :opening true})))
+         :ids (mapv :id rows)
+         :log (mapv (fn [h] {:run (:run-id h) :branch (:branch h) :turn (:turn h)}) hits)}))))
 
 (defn ledger-block
   "The run's ledger as a branch reads it: a claim made by a branch that had
@@ -572,6 +583,10 @@
               (journal/note! conn run-id :exposed
                              {:branch-id (:id branch) :turn (:current-turn branch)
                               :data {:via via :ids ids}}))
+          _ (when (seq (:log learned))
+              (journal/note! conn run-id :exposed
+                             {:branch-id (:id branch) :turn (:current-turn branch)
+                              :data {:via "log" :turns (:log learned)}}))
           ;; NAMED, so the turn can say what each part cost (karamazov-2rqb.3).
           ;; These pairs are what `keep identity` used to be handed as bare
           ;; strings; the order is the order the branch reads them in, and a

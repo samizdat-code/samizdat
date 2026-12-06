@@ -66,4 +66,18 @@ if run_id:
                from turns where run_id='{rid}'""")
     if agg:
         row.update(agg[0])
+    # What the opening block listed from past runs' logs, unasked, and
+    # whether the deciding turn was one of them.
+    shown = []
+    for e in q(f"select data from events where run_id='{rid}' and kind='exposed' and data like '%\"via\":\"log\"%'"):
+        try:
+            shown += json.loads(e["data"]).get("turns", [])
+        except (ValueError, TypeError, AttributeError):
+            pass
+    row["opening_log_hits"] = len(shown)
+    row["decider_in_opening"] = any(
+        q(f"select 1 x from turns where run_id='{str(t.get('run', '')).replace(chr(39), '')}' "
+          f"and branch_id='{str(t.get('branch', '')).replace(chr(39), '')}' and turn={int(t.get('turn', 0))} "
+          f"and result like '%{probe}%'")
+        for t in shown)
 print(json.dumps(row))
