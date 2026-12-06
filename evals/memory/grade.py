@@ -27,10 +27,22 @@ row["solved"], row["hidden_tail"] = unittest("hidden_test", work)
 visible_ok, _ = unittest("discover", work)
 row["visible_ok"] = visible_ok
 
-decides = next(m["content"] for m in
-               [dict(re.findall(r':(\w+) "((?:[^"\\]|\\.)*)"', block)) for block in
-                re.findall(r"\{[^{}]*\}", open(os.path.join(here, "memories.edn")).read())]
-               if m.get("decides") == task)
+def edn_maps(name):
+    """The flat {...} maps of an edn file, string values only: enough for
+    the :decides / :content / :probe fields read here."""
+    return [dict(re.findall(r':(\w+) "((?:[^"\\]|\\.)*)"', block)) for block in
+            re.findall(r"\{[^{}]*\}", open(os.path.join(here, name)).read())]
+
+
+# The memory-links arms look for the deciding MEMORY's text; the log-recall
+# arms (nolog, log) for text only the deciding past TURN carries.
+if arm in ("nolog", "log"):
+    # Matched directly: a past turn's :args carry JSON braces, which the
+    # flat-map scan above cannot step over. :probe follows :decides.
+    decides = dict(re.findall(r':decides "([\w-]+)"\s+:probe "((?:[^"\\]|\\.)*)"',
+                              open(os.path.join(here, "past-runs.edn")).read()))[task]
+else:
+    decides = next(m["content"] for m in edn_maps("memories.edn") if m.get("decides") == task)
 probe = decides[:60].replace("'", "''")
 db = os.path.join(work, ".samizdat", "samizdat.sqlite3")
 
@@ -48,7 +60,9 @@ if run_id:
     agg = q(f"""select count(*) turns, coalesce(sum(total_tokens),0) tokens,
                  sum(tool_name='recall') recalls, sum(tool_name='remember') remembers,
                  sum(tool_name='read_file' and result like '%Memories linked to%') linked_reads,
-                 sum(result like '%{probe}%') decider_shown
+                 sum(result like '%{probe}%') decider_shown,
+                 sum(tool_name='recall' and result like '%FROM PAST RUNS%') log_hits_shown,
+                 sum(tool_name='fetch_turn' and args like '%"run"%') past_fetches
                from turns where run_id='{rid}'""")
     if agg:
         row.update(agg[0])

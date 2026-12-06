@@ -1,0 +1,47 @@
+;; Earlier runs on the ledger fixture, seeded into the journal for the
+;; log-recall A/B (karamazov-96i0). Each task's deciding fact is in ONE past
+;; turn's output and nowhere in memory, so a run can only learn it from the
+;; log or by finding it out again. :decides names the task; :probe is text
+;; only that turn carries, which grade.py looks for in the run's own turns.
+[{:problem "Add a script that prints this week's EUR and GBP rates."
+  :turns
+  [{:tool "read_file" :args "{\"path\": \"ledger/fx.py\"}"
+    :result "from ledger.net import http\n\n\ndef rates_for(day):\n    \"\"\"Exchange rates for `day` from the provider, as a list of (currency, rate).\"\"\"\n    r = http.client.get(\"/rates\", params={\"date\": day.isoformat()})\n    return [tuple(x) for x in r.json_or([])]"}
+   {:tool "shell" :decides "backfill"
+    :probe "suspended for 3600s"
+    :args "{\"command\": \"python3 -c 'from datetime import date, timedelta; from ledger.fx import rates_for; [print(rates_for(date(2026,7,1)+timedelta(d))) for d in range(30)]'\"}"
+    :result "[('EUR', 1.08), ('GBP', 1.27)]\n[('EUR', 1.08), ('GBP', 1.27)]\nTraceback (most recent call last):\n  File \"ledger/net/http.py\", line 41, in get\n    raise HTTPError(status, body)\nledger.net.http.HTTPError: 429 Too Many Requests: limit is 1 request/second per API key; key suspended for 3600s"
+    :said "The rates provider allows one request per second per key: the loop of 30 calls got the key suspended for an hour. Calls to rates_for have to be at least a second apart."}
+   {:tool "write_file" :args "{\"path\": \"scripts/week_rates.py\"}"
+    :result "wrote scripts/week_rates.py (14 lines)"}]}
+
+ {:problem "The daily report is slow; see whether the database is the bottleneck."
+  :turns
+  [{:tool "read_file" :args "{\"path\": \"ledger/reports/daily.py\"}"
+    :result "from ledger.db import session\n\n\ndef daily_totals(day):\n    with session.connect() as c:\n        return c.execute(\"select account, sum(amount) from entries where day = ? group by account\", (day,)).fetchall()"}
+   {:tool "shell" :decides "monthly-cache"
+    :probe "objects created in a thread can only be used in that same thread"
+    :args "{\"command\": \"python3 -c 'import threading; from ledger.db import session; c = session.connect(); t = threading.Thread(target=lambda: print(c.execute(\\\"select 1\\\").fetchall())); t.start(); t.join()'\"}"
+    :result "Exception in thread Thread-1:\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <lambda>\nsqlite3.ProgrammingError: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 8410 and this is thread id 8420."
+    :said "A connection from ledger/db/session.py cannot be shared across the server's request threads; sqlite refuses it. Anything cached across threads has to be the rows, not the connection or a cursor."}
+   {:tool "shell" :args "{\"command\": \"python3 -m cProfile -s cumtime -m ledger.reports.daily 2026-11-03 | head\"}"
+    :result "   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n        1    0.000    0.000    0.412    0.412 daily.py:4(daily_totals)\n        1    0.401    0.401    0.401    0.401 {method 'execute' of 'sqlite3.Connection' objects}"}]}
+
+ {:problem "Check why the export file had no rates for some days in the summer."
+  :turns
+  [{:tool "shell" :args "{\"command\": \"grep -c . exports/2026-06-*.csv | head\"}"
+    :result "exports/2026-06-01.csv:41\nexports/2026-06-02.csv:41\nexports/2026-06-06.csv:1\nexports/2026-06-07.csv:1"}
+   {:tool "shell" :decides "sunday-export"
+    :probe "HTTP/1.1 204 No Content"
+    :args "{\"command\": \"for d in 2026-06-05 2026-06-06 2026-06-07; do curl -si https://fx.internal/rates?date=$d | head -1; done\"}"
+    :result "HTTP/1.1 200 OK\nHTTP/1.1 204 No Content\nHTTP/1.1 204 No Content"
+    :said "Since June the provider answers 204 with no body on Saturdays and Sundays, so rates_for returns an empty list on weekends. A weekend day should use the preceding Friday's rates."}
+   {:tool "read_file" :args "{\"path\": \"jobs/export.py\"}"
+    :result "(file contents elided in this note)"}]}
+
+ {:problem "Rename the `acct` column to `account` in the entries table."
+  :turns
+  [{:tool "shell" :args "{\"command\": \"grep -rn acct ledger jobs\"}"
+    :result "ledger/reports/daily.py:6: acct\njobs/export.py:12: acct"}
+   {:tool "shell" :args "{\"command\": \"python3 -m unittest\"}"
+    :result "..........\n----------------------------------------------------------------------\nRan 10 tests in 0.031s\n\nOK"}]}]

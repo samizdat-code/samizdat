@@ -127,6 +127,7 @@
     (is (string? block) "a previous run with turns is worth pointing at, even having learned nothing")
     (is (str/includes? block "recall"))
     (is (not (str/includes? block "What the last run learned")) "no heading over an empty list")
+    (is (not (str/includes? block "LOST")) "a run with no :distilled errors lost nothing")
     (testing "off in gates.edn, silent as before"
       (let [real gates/threshold]
         (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)

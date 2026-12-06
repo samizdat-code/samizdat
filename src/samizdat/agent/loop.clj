@@ -452,7 +452,10 @@
                                                                      ", written by " (:written-by %)
                                                                      (when (:unverified %) ", one run") ")")
                                                                 (knowledge/with-provenance rows))))
-                               :errors (vec errors)})
+                               ;; nil, not []: Selmer's `if` takes an
+                               ;; empty vector as true, which announced a
+                               ;; LOST distillation under every block.
+                               :errors (some-> errors vec)})
          :ids (mapv :id rows)}))))
 
 (defn ledger-block
