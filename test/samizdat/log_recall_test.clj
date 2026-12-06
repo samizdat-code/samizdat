@@ -13,6 +13,7 @@
             [samizdat.agent.loop]
             [samizdat.agent.state :as state]
             [samizdat.agent.tools :as tools]
+            [samizdat.agent.tools.knowledge :as knowledge-tools]
             [samizdat.security.flow :as flow]
             [samizdat.store.db :as db]
             [samizdat.store.journal :as journal]
@@ -138,24 +139,32 @@
                                                 (real k)))]
           (is (nil? (#'samizdat.agent.loop/learned-block c nxt))))))))
 
-(deftest the-opening-block-shows-past-turns-matching-the-task
+(deftest the-opening-shows-past-turns-matching-the-task
+  ;; In the run's opening, not the per-turn context block: the lean style,
+  ;; the default, sends no context block, so a hit placed there reached no
+  ;; eval run (karamazov-96i0). The opening is built before the run row
+  ;; exists, so nothing of the new run is in the log to exclude.
   (let [{:keys [c old]} (two-runs)
-        _ (runs/finish-run! c old :completed "41.5")
-        _ (Thread/sleep 5)
-        nxt (runs/start-run! c {:problem "Report the average prc_v2 per category"})
-        {:keys [text log]} (#'samizdat.agent.loop/learned-block c nxt)]
-    (is (str/includes? text "FROM PAST RUNS"))
-    (is (str/includes? text "prc_v2 is the live column")
+        {:keys [block turns]} (knowledge-tools/opening-log c "Report the average prc_v2 per category")]
+    (is (str/includes? block "FROM PAST RUNS"))
+    (is (str/includes? block "matched on the task statement"))
+    (is (str/includes? block "prc_v2 is the live column")
         "the matching turn's text, unasked: a model that never calls recall still sees it")
-    (is (str/includes? text (str "fetch_turn({\"run\": \"" (subs old 0 8) "\", \"branch\": \"T0\", \"turn\": 2})")))
-    (is (some #{{:run old :branch "T0" :turn 2}} log)
-        "what was shown is returned, for the caller to journal as exposed")
-    (testing "a task that matches nothing in the log shows no hits"
-      (let [other (runs/start-run! c {:problem "zzqx frobnicate"})]
-        (is (not (str/includes? (str (:text (#'samizdat.agent.loop/learned-block c other))) "FROM PAST RUNS")))))
-    (testing "off in gates.edn, no hits"
+    (is (str/includes? block (str "fetch_turn({\"run\": \"" (subs old 0 8) "\", \"branch\": \"T0\", \"turn\": 2})")))
+    (is (some #{{:run old :branch "T0" :turn 2}} turns)
+        "what was shown, whole run ids, for the caller to journal as exposed")
+    (testing "a task that matches nothing in the log has no block"
+      (is (nil? (knowledge-tools/opening-log c "zzqx frobnicate"))))
+    (testing "an empty store has no block"
+      (is (nil? (knowledge-tools/opening-log (db/open! ":memory:") "prc_v2"))))
+    (testing ":opening-limit 0 in gates.edn turns it off"
       (let [real gates/threshold]
         (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)
                                                 (assoc (real k) :opening-limit 0)
                                                 (real k)))]
-          (is (not (str/includes? (:text (#'samizdat.agent.loop/learned-block c nxt)) "FROM PAST RUNS"))))))))
+          (is (nil? (knowledge-tools/opening-log c "Report the average prc_v2 per category"))))))
+    (testing "the per-turn block does not repeat them"
+      (runs/finish-run! c old :completed "41.5")
+      (Thread/sleep 5)
+      (let [nxt (runs/start-run! c {:problem "Report the average prc_v2 per category"})]
+        (is (not (str/includes? (:text (#'samizdat.agent.loop/learned-block c nxt)) "FROM PAST RUNS")))))))

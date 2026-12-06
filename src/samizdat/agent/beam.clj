@@ -67,6 +67,7 @@
             [samizdat.agent.budget :as budget]
             [samizdat.agent.critic :as critic]
             [samizdat.agent.actions :as actions]
+            [samizdat.agent.tools.knowledge :as knowledge-tools]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.handoff :as handoff]
             [samizdat.agent.gitdiff :as gitdiff]
@@ -1324,9 +1325,13 @@
         ;; language the code already speaks. Once per run, on the row with
         ;; the rest of the opening.
         vocab (vocabulary/block root (gates/threshold :vocabulary))
+        ;; Past runs' turns closest to the statement (karamazov-96i0): in
+        ;; the opening, which every style sends, since a hit a model must
+        ;; ask recall for is one GLM never sees.
+        pastlog (try (knowledge-tools/opening-log conn problem) (catch Throwable _ nil))
         opening (instr/opening-context root
                                        (not-empty (str/join "\n\n" (keep (comp not-empty str :block)
-                                                                          [orient vocab])))
+                                                                          [orient vocab pastlog])))
                                        (gates/threshold :instructions))
         ;; THE ROW FIRST, then the caller, then everything that costs a model
         ;; call (karamazov-5fyo). api.control/start-run! blocks until on-start
@@ -1438,6 +1443,11 @@
                                 {:data {:names (:names orient)
                                         :found (:found orient)
                                         :chars (count (str (:block orient)))}})
+                 (catch Throwable _ nil)))
+        ;; What the opening showed of the log, as memories shown are.
+        _ (when pastlog
+            (try (journal/note! conn run-id :exposed
+                                {:data {:via "log" :turns (:turns pastlog)}})
                  (catch Throwable _ nil)))
         ;; The vocabulary arm's own note, read the same way.
         _ (when vocab

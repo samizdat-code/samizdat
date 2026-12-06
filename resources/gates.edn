@@ -3219,10 +3219,11 @@
         the measured gain from searching it over distilling is largest on
         mid-tier models (hatchery.build, 2026-12-02). A branch that read
         outside content is pointed at, its text withheld until opened.
-        The opening block also lists the :opening-limit turns closest to the
-        task statement, unasked, each :opening-snippet-tokens long: GLM never called recall in any measured run
-        (evals/memory), so a hit it must ask for is a hit it never sees; 0
-        turns that off."}
+        The run's opening (beside orient and vocabulary, which every style
+        sends) also lists the :opening-limit turns closest to the task
+        statement, unasked, each :opening-snippet-tokens long: GLM never
+        called recall in any measured run (evals/memory), so a hit it must
+        ask for is a hit it never sees; 0 turns that off."}
 
  :journal-recall
  {:value {:limit 8 :preview-chars 220 :max-limit 60

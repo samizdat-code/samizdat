@@ -66,6 +66,24 @@
                     :snippet (str/trim (str/replace (str snippet) #"\s+" " "))
                     :withheld (some? (flow/encode (flow/label-at-rest conn run_id branch_id)))}))))))
 
+(defn opening-log
+  "The past turns closest to `problem`, for the run's opening: {:block
+  :turns}, or nil when there are none or gates.edn :log-recall
+  :opening-limit is 0. In the opening because a model that never calls
+  recall never sees a hit it has to ask for (GLM made no recall call in
+  any measured run, evals/memory), and because the lean style sends no
+  per-turn context block. Built before the run row exists, so there is
+  nothing of the run itself to leave out. :turns names what was shown,
+  whole run ids, for the caller to journal."
+  [conn problem]
+  (let [{:keys [enabled? opening-limit opening-snippet-tokens]} (gates/threshold :log-recall)]
+    (when (and enabled? (pos? (long (or opening-limit 0))))
+      (when-let [hits (not-empty (log-hits {:conn conn} problem
+                                           {:limit opening-limit
+                                            :snippet-tokens opening-snippet-tokens}))]
+        {:block (str/trim (prompt/render "log-recall" {:hits hits :opening true}))
+         :turns (mapv (fn [h] {:run (:run-id h) :branch (:branch h) :turn (:turn h)}) hits)}))))
+
 (defn- memory-line
   "One memory as the model reads it, with the two numbers that say why it is
   ranked where it is. A list that hid its own ordering would be asking the
