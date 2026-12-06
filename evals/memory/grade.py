@@ -75,6 +75,18 @@ if run_id:
         except (ValueError, TypeError, AttributeError):
             pass
     row["opening_log_hits"] = len(shown)
+    # What the opening listed as learned by the last run (lean styles,
+    # karamazov-yiii), and whether the deciding memory was among it.
+    learned_ids = []
+    for e in q(f"select data from events where run_id='{rid}' and kind='exposed' and data like '%\"via\":\"learned\"%'"):
+        try:
+            learned_ids += json.loads(e["data"]).get("ids", [])
+        except (ValueError, TypeError, AttributeError):
+            pass
+    row["opening_learned"] = len(learned_ids)
+    row["decider_in_learned"] = any(
+        q(f"select 1 x from knowledge where id='{str(i).replace(chr(39), '')}' and content like '%{probe}%'")
+        for i in learned_ids)
     row["decider_in_opening"] = any(
         q(f"select 1 x from turns where run_id='{str(t.get('run', '')).replace(chr(39), '')}' "
           f"and branch_id='{str(t.get('branch', '')).replace(chr(39), '')}' and turn={int(t.get('turn', 0))} "

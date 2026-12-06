@@ -13,6 +13,12 @@
 #   journal. memories.edn is seeded without them, :memory-links on.
 #         nolog   gates.edn :log-recall off: past turns unreachable
 #         log     :log-recall on: recall lists matching past turns
+#   learned-in-opening A/B (karamazov-yiii): memories.edn less the deciders,
+#   then the past runs, then the deciders, so those three are what the last
+#   run learned and the rest is older. :memory-links and :log-recall off, so the
+#   opening's learned block is the only way a decider reaches the run.
+#         nolearned  gates.edn :styles :learned-in-opening? off (lean as before)
+#         learned    on: the opening lists what the last run learned
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=${SAMIZDAT_REPO:-$(cd "$here/../.." && pwd)}
@@ -33,16 +39,21 @@ git -C "$scratch" -c user.email=eval@example.invalid -c user.name=eval commit -q
 printf '{:roles {:default :%s}\n :run {:loop "loop"}}\n' "$model" > "$scratch/.samizdat/config.edn"
 # Each arm sets the switch itself, so the result does not depend on the
 # shipped default (on since this A/B).
+learned=true
 case "$arm" in
   flat) links=false; log=false; past=no ;;
   linked) links=true; log=false; past=no ;;
   nolog) links=true; log=false; past=yes ;;
   log) links=true; log=true; past=yes ;;
+  nolearned) links=false; log=false; past=first; learned=false ;;
+  learned) links=false; log=false; past=first; learned=true ;;
   *) echo "unknown arm $arm" >&2; exit 2 ;;
 esac
-python3 - "$repo/resources/gates.edn" "$scratch/.samizdat/gates.edn" "$links" "$log" <<'PY'
+python3 - "$repo/resources/gates.edn" "$scratch/.samizdat/gates.edn" "$links" "$log" "$learned" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
+assert len(re.findall(r":learned-in-opening\? (true|false)", s)) == 2, "gates.edn :learned-in-opening? not found in both lean styles"
+s = re.sub(r"(:learned-in-opening\? )(true|false)", r"\g<1>" + sys.argv[5], s)
 for key, on in ((":memory-links", sys.argv[3]), (":log-recall", sys.argv[4])):
     pat = r"(" + key + r"\n \{:value \{:enabled\? )(true|false)"
     assert len(re.findall(pat, s)) == 1, f"gates.edn {key} block not found"
@@ -54,11 +65,17 @@ cd "$repo"
 # Memories first, then the past runs: what was remembered before them is not
 # "learned since the last run", so the opening block shows only the log.
 jolt run "$here/seed.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/memories.edn" \
-  "$([ "$past" = yes ] && echo --without-deciders)" > "$scratch/.samizdat/seed.log" 2>&1 \
+  "$([ "$past" != no ] && echo --without-deciders)" > "$scratch/.samizdat/seed.log" 2>&1 \
   || { echo "seeding failed: $(tail -3 "$scratch/.samizdat/seed.log")" >&2; exit 1; }
-if [ "$past" = yes ]; then
+if [ "$past" != no ]; then
   jolt run "$here/seed-log.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/past-runs.edn" >> "$scratch/.samizdat/seed.log" 2>&1 \
     || { echo "seeding the log failed: $(tail -3 "$scratch/.samizdat/seed.log")" >&2; exit 1; }
+fi
+# The learned A/B: the deciders are what the LAST run learned, written
+# after it started; everything else above predates it.
+if [ "$past" = first ]; then
+  jolt run "$here/seed.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/memories.edn" --only-deciders >> "$scratch/.samizdat/seed.log" 2>&1 \
+    || { echo "seeding the deciders failed: $(tail -3 "$scratch/.samizdat/seed.log")" >&2; exit 1; }
 fi
 
 HARNESS_ROOT=$scratch HARNESS_PORT=$port HARNESS_NREPL_PORT=$((port + 4000)) \
