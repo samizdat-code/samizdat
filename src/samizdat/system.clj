@@ -190,19 +190,12 @@
          ;; run starts, rather than being taken for `not llama.cpp` for the
          ;; life of the process (karamazov-k9q3). Merged into the LLM config
          ;; so it reaches chat-body the way every other endpoint fact does.
-         discovered (llm-client/with-discovery (:llm cfg))
-         cfg (assoc cfg :llm (dissoc discovered :unreachable))
-         _ (if-let [why (:unreachable discovered)]
-             (log/warn "model endpoint" (:base-url discovered) "is not answering:" why
-                       "— it will be asked again when a run starts")
-             (when (:llama-cpp? discovered)
-               (log/info "endpoint identified as llama.cpp:"
-                         (:total-slots discovered) "KV slots — prefix caching on"
-                         (when-let [m (:model-id discovered)] (str "— serving " m)))
-               (log/info "compaction fold marker role:"
-                         (or (:fold-role discovered) "system (probe inconclusive)"))))
-         _ (log/info "provider" (get-in cfg [:llm :provider]) "features:"
-                     (str/join " " (map name (sort (get-in cfg [:llm :features])))))
+         ;;
+         ;; The endpoint probe is a network round trip that nothing before
+         ;; bind-model! needs, so it runs beside the db, the project and the
+         ;; cells (0.5-0.6 s on a hosted provider). Not the cells themselves:
+         ;; they stay on this thread (karamazov-iev2).
+         discovery (future (llm-client/with-discovery (:llm cfg)))
          ;; Which config files were read, so a surprising value is traceable
          ;; to its layer rather than to a guess about which file won.
          _ (doseq [{:keys [layer path present? error]} (config/config-sources
@@ -241,14 +234,6 @@
          _ (userspace/bind-root! (or (:workflow-root (profiles/current))
                                      (get-in cfg [:run :root])))
          _ (bind-project! c (config/userspace-settings cfg))
-         ;; And which MODEL, for the prompt file layer
-         ;; (.samizdat/prompts/<provider>/<model>/). The configured :model is
-         ;; the identity for a hosted provider; for a local endpoint it is the
-         ;; placeholder "local-model", and what the server actually loaded
-         ;; came back from the /props probe above.
-         _ (userspace/bind-model! {:provider (get-in cfg [:llm :provider])
-                                   :model (or (get-in cfg [:llm :model-id])
-                                              (get-in cfg [:llm :model]))})
          ;; The project's cells, loaded HERE, on the main thread, once the
          ;; project is bound. Every run reloads them (compile-loop), so this
          ;; is not what makes them available; it is what makes every
@@ -263,6 +248,27 @@
          ;; run two minutes into its selection call.
          _ (log/info "loaded" (count (cells/load-cells!)) "cell(s) for"
                      (get-in cfg [:run :root]))
+         discovered @discovery
+         cfg (assoc cfg :llm (dissoc discovered :unreachable))
+         _ (if-let [why (:unreachable discovered)]
+             (log/warn "model endpoint" (:base-url discovered) "is not answering:" why
+                       "— it will be asked again when a run starts")
+             (when (:llama-cpp? discovered)
+               (log/info "endpoint identified as llama.cpp:"
+                         (:total-slots discovered) "KV slots — prefix caching on"
+                         (when-let [m (:model-id discovered)] (str "— serving " m)))
+               (log/info "compaction fold marker role:"
+                         (or (:fold-role discovered) "system (probe inconclusive)"))))
+         _ (log/info "provider" (get-in cfg [:llm :provider]) "features:"
+                     (str/join " " (map name (sort (get-in cfg [:llm :features])))))
+         ;; And which MODEL, for the prompt file layer
+         ;; (.samizdat/prompts/<provider>/<model>/). The configured :model is
+         ;; the identity for a hosted provider; for a local endpoint it is the
+         ;; placeholder "local-model", and what the server actually loaded
+         ;; came back from the /props probe above.
+         _ (userspace/bind-model! {:provider (get-in cfg [:llm :provider])
+                                   :model (or (get-in cfg [:llm :model-id])
+                                              (get-in cfg [:llm :model]))})
          ;; The repair ladder is a COMPOSITION, so the workflow layer owns it:
          ;; the `repair` manifest wires the fence's rung fns as cells, and
          ;; this install is how the fence — which sits below the workflow

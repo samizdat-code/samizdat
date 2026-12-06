@@ -474,13 +474,19 @@
   []
   (for [rel (:cells (userspace/role-map))
         :let [p (str (userspace/project-dir) "/" rel)
-              content (userspace/body :cell (str/replace (last (str/split rel #"/")) #"\.clj$" ""))]
+              nm (str/replace (last (str/split rel #"/")) #"\.clj$" "")
+              raw (userspace/unchecked-body :cell nm)
+              ;; A text with no verdict yet is checked by the load itself
+              ;; (load-settling!), not by a trial and then the load.
+              unchecked? (and raw (nil? (userspace/verdict-on :cell nm raw)))
+              content (if unchecked? raw (userspace/body :cell nm))]
         :when (or (when content (swap! unloadable-warned disj rel) content)
                   (do (when-not (contains? @unloadable-warned rel)
                         (swap! unloadable-warned conj rel)
                         (log/warn "cells: the role map lists" rel "but it has no text that passes"))
                       false))]
-    {:id p :content content :file? true}))
+    (cond-> {:id p :content content :file? true}
+      unchecked? (assoc :settle nm))))
 
 (defn scan-dirs
   "The shipped library, then the BOUND project's .samizdat/cells when there is
@@ -558,20 +564,61 @@
        @loaded-cells
        (load-sources! dirs sources)))))
 
+(defn- static-problem
+  "What is wrong with a cell text before it runs: it does not read, defines
+  no cell, or reads more than its :requires declare — the promise manifests
+  are compiled against, so it is refused with what to write instead. nil
+  when none."
+  [text]
+  (let [forms (try {:ids (defcell-ids text)}
+                   (catch Throwable e {:problem (userspace/problem :read e)}))]
+    (cond
+      (:problem forms) (:problem forms)
+      (empty? (:ids forms)) {:stage :shape :message "defines no cell"}
+      (requires-problem text) {:stage :requires :message (requires-problem text)})))
+
+(defn- load-settling!
+  "Load a source whose text has no verdict yet, the load standing in for its
+  validator's trial (each file was evaluated twice at startup, ~0.6 s): the
+  static checks first, then the evaluation inside its own undo. What it
+  found is settled with userspace, and a text that fails is replaced by the
+  last version that passes. [ids source-loaded], or nil when no version
+  passes. A failed attempt's definitions in its namespace are left for the
+  version that replaces it to redefine."
+  [ctx {:keys [content settle] :as src}]
+  (let [problem (or (static-problem content)
+                    (let [r (cell/recorder)]
+                      (try (cell/recording r #(load-source! ctx src)) nil
+                           (catch Throwable e
+                             (cell/undo! r)
+                             (userspace/problem :load e)))))
+        text (userspace/settle! :cell settle content problem)]
+    (cond
+      (nil? problem) [(defcell-ids content) src]
+      text (let [src (assoc (dissoc src :settle) :content text)]
+             [(load-source! ctx src) src]))))
+
 (defn- load-sources!
   "The full load: every source evaluated in order, transactionally."
   [dirs sources]
    (let [changes (cell/recorder)
          ctx (sandbox/cell-context)]
      (try
-       (let [loaded (cell/recording
+       (let [ran (volatile! [])
+             loaded (cell/recording
                      changes
                      #(reduce (fn [acc src]
-                                (into acc (for [id (load-source! ctx src)]
-                                            [id {:source (:id src)
-                                                 :store? (boolean (:store? src))}])))
+                                (if-let [[ids src] (if (:settle src)
+                                                     (load-settling! ctx src)
+                                                     [(load-source! ctx src) src])]
+                                  (do (vswap! ran conj src)
+                                      (into acc (for [id ids]
+                                                  [id {:source (:id src)
+                                                       :store? (boolean (:store? src))}])))
+                                  acc))
                               {}
-                              sources))]
+                              sources))
+             sources @ran]
          ;; Drop any cell we loaded before that is gone from the new set (a
          ;; deleted cell / removed defcell), WITHOUT clearing the shared
          ;; registry — other code and tests hold cells here that are not ours.
@@ -611,17 +658,7 @@
 (userspace/register-validator!
  :cell
  (fn [_ text]
-   (let [forms (try {:ids (defcell-ids text)}
-                    (catch Throwable e {:problem (userspace/problem :read e)}))]
-     (cond
-       (:problem forms) (:problem forms)
-       (empty? (:ids forms)) {:stage :shape :message "defines no cell"}
-       ;; Self-consistent before it loads: a cell's :requires is the promise
-       ;; manifests are compiled against, so one that reads more than it
-       ;; declares is refused with what to write instead.
-       (requires-problem text)
-       {:stage :requires :message (requires-problem text)}
-       :else
+   (or (static-problem text)
        ;; Undoes only what the trial registered (karamazov-bmce).
        (try (cell/trial #(eval-candidate! text)) nil
-            (catch Throwable e (userspace/problem :load e)))))))
+            (catch Throwable e (userspace/problem :load e))))))

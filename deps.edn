@@ -255,7 +255,10 @@
  ;; nil resource handed to slurp, from the first reload-config! in
  ;; system/start!. Every "works interpreted and inside an AOT binary" comment
  ;; on an io/resource seam in src was true only by accident of cwd.
- :jolt/build {:embed ["resources"]}
+ ;; :include: namespaces reached only by requiring-resolve, loaded on first
+ ;; use rather than at startup, which the build's require scan cannot see.
+ :jolt/build {:embed ["resources"]
+              :include [metrics.core metrics.entropy metrics.git]}
 
  :nrepl/middleware [nrepl.middleware/default-middleware]
 
