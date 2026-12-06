@@ -103,7 +103,7 @@
                   'yogthos/sci {:git/url "https://github.com/yogthos/sci.git"
                                 :git/sha "0784dfcbe81a9469413f6aea7e6c1b9eb12a3cec"}
                   'yogthos/relatum {:git/url "https://github.com/yogthos/relatum"
-                                    :git/sha "17bdfc05f8a682484ff4b25be4d1783852a9c393"}}
+                                    :git/sha "b1568f12e63f07d7e6fbd6245b162833dd5a3347"}}
            :nrepl/middleware ['nrepl.middleware/default-middleware]}))
 
 (defn spawn-argv
