@@ -1188,6 +1188,34 @@
     (is (seq (cells/loaded)) "the cell registry is populated before the first run")
     (finally (system/stop!))))
 
+(deftest start-discovers-the-endpoint-while-the-project-loads
+  ;; The endpoint probe is a network round trip (0.5-0.6 s measured on a
+  ;; hosted provider), and it ran before the db, the project and the cells,
+  ;; none of which need it. It runs beside them now. The probe here waits
+  ;; for the cells: started first and run serially, it would wait out its
+  ;; deadline instead.
+  (let [caller (Thread/currentThread)
+        probe-thread (atom nil)
+        saw-cells (atom false)]
+    (with-redefs [samizdat.llm.client/with-discovery
+                  (fn [llm]
+                    (reset! probe-thread (Thread/currentThread))
+                    (loop [n 0]
+                      (cond (seq (cells/loaded)) (reset! saw-cells true)
+                            (< n 200) (do (Thread/sleep 25) (recur (inc n)))))
+                    (assoc llm :model-id "probed-model"))]
+      ;; As a fresh process has them: nothing loaded, nothing to skip.
+      (reset! @#'samizdat.cells/loaded-cells {})
+      (reset! @#'samizdat.cells/last-load nil)
+      (system/start! (fn [_] {:status 200 :headers {} :body "ok"})
+                     {:db {:path ":memory:"} :http {:port 0} :run {:root (temp-root)}})
+      (try
+        (is (not= caller @probe-thread) "the probe ran off the starting thread")
+        (is @saw-cells "the cells loaded while the probe was out")
+        (is (= "probed-model" (get-in (system/config) [:llm :model-id]))
+            "what it found still reaches the config")
+        (finally (system/stop!))))))
+
 (deftest a-resumed-branch-is-told-what-was-in-flight-when-the-harness-died
   ;; karamazov-o4wm.2. The journal replay stops at the last turn ROW, and a
   ;; crash inside a tool wrote none — so the branch came back with its last

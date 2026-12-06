@@ -35,7 +35,7 @@
             ;; Each registers its kind's validator as it loads.
             [samizdat.manifests]
             [samizdat.prompt]
-            [samizdat.cells]
+            [samizdat.cells :as cells]
             [samizdat.agent.tools.policy]))
 
 (defn- temp-dir []
@@ -274,3 +274,47 @@
     (doseq [p ["gates" "manual" "phases" "prompt-chain" "roles" "rules" "wordlists"]]
       (is (nil? ((us/validator :policy) p (slurp (io/resource (str p ".edn")))))
           p))))
+
+;; --- the cells, loaded once at startup ------------------------------------------
+
+(defn- as-a-new-process!
+  "Forget what this process has checked and loaded, as a restart does."
+  []
+  (#'us/reset-checks!)
+  (reset! @#'samizdat.cells/loaded-cells {})
+  (reset! @#'samizdat.cells/last-load nil))
+
+(deftest the-startup-load-evaluates-each-cell-file-once
+  ;; Each file used to be evaluated twice at startup: by its validator's
+  ;; trial, then by the load (~0.6 s of a start, measured 2026-12-06). A file
+  ;; with no verdict yet is checked by being loaded, inside its own undo.
+  (with-project [root]
+    (as-a-new-process!)
+    (let [evals (atom 0)
+          real samizdat.sandbox.sci/eval-source!
+          n (count (:cells (us/role-map)))]
+      (with-redefs [samizdat.sandbox.sci/eval-source! (fn [& a] (swap! evals inc) (apply real a))]
+        (cells/load-cells!))
+      (is (pos? n))
+      (is (= n @evals) "one evaluation per cell file")
+      (is (seq (cells/loaded)))
+      (testing "what the load found is the verdict: a later read checks nothing"
+        (reset! evals 0)
+        (with-redefs [samizdat.sandbox.sci/eval-source! (fn [& a] (swap! evals inc) (apply real a))]
+          (us/body :cell "critic"))
+        (is (zero? @evals))))))
+
+(deftest a-cell-file-that-fails-its-startup-load-runs-its-last-good-version
+  (with-project [root]
+    (let [f (file root "cells/critic.clj")
+          good (slurp f)
+          bad (str good "\n(this-symbol-is-defined-nowhere 1)\n")]
+      (spit f bad)
+      (as-a-new-process!)
+      (let [loaded (cells/load-cells!)]
+        (is (contains? loaded :gate/critic)
+            "the critic's cell is registered, from the version that passed"))
+      (is (= :load (get-in (us/rejection :cell "critic") [:problem :stage]))
+          "the edit is rejected, as its validator would have rejected it")
+      (is (= good (us/body :cell "critic")) "and the last good text is what runs")
+      (is (= bad (slurp f)) "the file is left as written"))))

@@ -1193,3 +1193,30 @@
   (is (seq (gates/provenance-problems {:a {:value 1 :provenance "karamazov-x"}})))
   (is (seq (gates/provenance-problems {:a {:value 1 :provenance []}})))
   (is (seq (gates/provenance-problems {:gates [{:gate :g :provenance [""]}]}))))
+
+;; --- libraries loaded on first use ---------------------------------------------
+
+(def ^:private on-first-use
+  "Libraries no part of startup needs, loaded by requiring-resolve when a
+  tool first calls them: requiring one at the top of a namespace puts its
+  load back on every process start (metrics: ~0.4 s, measured 2026-12-06)."
+  '#{metrics.core metrics.entropy metrics.git})
+
+(defn- ns-requires [text]
+  (let [form (try (read-string text) (catch Throwable _ nil))]
+    (when (and (seq? form) (= 'ns (first form)))
+      (set (for [clause (rest form)
+                 :when (and (seq? clause) (#{:require :use} (first clause)))
+                 x (rest clause)
+                 :let [s (cond (symbol? x) x (sequential? x) (first x))]
+                 :when (symbol? s)]
+             s)))))
+
+(deftest libraries-loaded-on-first-use-stay-out-of-startup
+  (doseq [f (src-files)
+          :let [lazy (filter on-first-use (ns-requires (slurp f)))]]
+    (is (empty? lazy) (str f " requires " (vec lazy) " at load; resolve it on first use")))
+  (testing "a built binary still carries them, since no require reaches them"
+    (let [include (set (map symbol (get-in (edn/read-string (slurp "deps.edn")) [:jolt/build :include])))]
+      (is (every? include on-first-use)
+          (str "deps.edn :jolt/build :include lacks " (vec (remove include on-first-use)))))))

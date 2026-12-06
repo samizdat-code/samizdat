@@ -8,12 +8,25 @@
   source. A file that will not read is skipped: that is another gate's business, and
   noticing must never be able to fail the write it is noticing."
   (:require [clojure.string :as str]
-            [metrics.core :as metrics]
-            [metrics.entropy :as entropy]
-            [metrics.git :as mgit]
             [samizdat.agent.files :as files]
             [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.prompt :as prompt]))
+
+;; jolt-metrics is loaded the first time a measurement is asked for, not at
+;; startup, which no measurement is part of (~0.4 s a process). The names go
+;; in deps.edn :jolt/build :include so a built binary still carries them.
+(defn- on-first-use [sym]
+  (let [f (delay (requiring-resolve sym))]
+    (fn [& args] (apply @f args))))
+
+(def ^:private analyze-files (on-first-use 'metrics.core/analyze-files))
+(def ^:private source-entropy (on-first-use 'metrics.entropy/source-entropy))
+(def ^:private z-scores (on-first-use 'metrics.entropy/z-scores))
+(def ^:private unusual? (on-first-use 'metrics.entropy/unusual?))
+(def ^:private surprisals (on-first-use 'metrics.entropy/surprisals))
+(def ^:private word-counts (on-first-use 'metrics.entropy/word-counts))
+(def ^:private unusual-files (on-first-use 'metrics.entropy/unusual-files))
+(def ^:private git-history (on-first-use 'metrics.git/history))
 
 (defn- source? [{:keys [extensions]} path]
   (some #(str/ends-with? (str path) %) extensions))
@@ -23,7 +36,7 @@
   the policy cares about."
   [{:keys [severities] :as policy} files]
   (let [readable (filter (fn [[path text]] (and (source? policy path) text)) files)]
-    (->> (:queue (metrics/analyze-files (vec readable)))
+    (->> (:queue (analyze-files (vec readable)))
          (filter #(contains? severities (:severity %)))
          (map (juxt (juxt :path :name) identity))
          (into {}))))
@@ -106,8 +119,8 @@
   (reduce + 0.0
           (for [path (distinct (concat (keys before) (keys after)))
                 :when (entropy-source? policy path)]
-            (- (if-let [t (get after path)] (entropy/source-entropy t) 0.0)
-               (if-let [t (get before path)] (entropy/source-entropy t) 0.0)))))
+            (- (if-let [t (get after path)] (source-entropy t) 0.0)
+               (if-let [t (get before path)] (source-entropy t) 0.0)))))
 
 (defn unusual
   "{:z :delta :commits} when `delta` is unusual against the entropy changes of
@@ -115,8 +128,8 @@
   tell (metrics.entropy/min-history); unusual is more than `limit` deviations
   either way. Pure."
   [history delta limit]
-  (let [z (last (entropy/z-scores (conj (mapv :delta history) delta)))]
-    (when (entropy/unusual? z limit)
+  (let [z (last (z-scores (conj (mapv :delta history) delta)))]
+    (when (unusual? z limit)
       {:z z :delta delta :commits (count history)})))
 
 (defonce ^:private histories (atom {}))
@@ -128,7 +141,7 @@
   (let [k [root baseline]]
     (if (contains? @histories k)
       (get @histories k)
-      (let [h (mgit/history root (:entropy-commits policy) #(entropy-source? policy %))]
+      (let [h (git-history root (:entropy-commits policy) #(entropy-source? policy %))]
         (swap! histories assoc k h)
         h))))
 
@@ -160,9 +173,9 @@
   [sources changed limit]
   (let [ps (vec (keys sources))
         scored (mapv (fn [p s] {:path p :surprisal s})
-                     ps (entropy/surprisals (mapv #(entropy/word-counts (get sources %)) ps)))
+                     ps (surprisals (mapv #(word-counts (get sources %)) ps)))
         changed (set changed)]
-    (vec (for [f (entropy/unusual-files scored limit)
+    (vec (for [f (unusual-files scored limit)
                :when (contains? changed (:path f))]
            (select-keys f [:path :z])))))
 

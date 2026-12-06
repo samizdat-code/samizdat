@@ -87,7 +87,7 @@
 ;; unchanged. Dropped with the read cache.
 (defonce ^:private synced (atom {}))
 
-(declare reset-checks!)
+(declare reset-checks! hold!)
 
 (defn invalidate!
   "Drop the read cache. Called on every write; public so a caller that changed
@@ -549,6 +549,13 @@
             (let [p (check kind name text)]
               (swap! verdicts assoc k {:text text :problem p})
               p))]
+    (hold! kind name path text p)))
+
+(defn- hold!
+  "Hold or clear the rejection of `text` per its problem `p`, telling the
+  rejection hook once per new broken text. Returns `p`."
+  [kind name path text p]
+  (let [k [kind name]]
     (if p
       (let [prev (get @rejected k)]
         (when-not (= text (:text prev))
@@ -765,6 +772,29 @@
             (= t (get @synced [kind name])) t
             (verdict kind name own t) (last-good kind name)
             :else (do (record-file-edit! kind name t) t)))))))
+
+(defn verdict-on
+  "{:problem p} when `text` already has a verdict as `kind`/`name` in this
+  process (p nil when it passed), else nil. A text the store is known to
+  hold as the latest version passed when it was recorded."
+  [kind name text]
+  (let [v (get @verdicts [kind name])]
+    (cond (and v (= text (:text v))) {:problem (:problem v)}
+          (= text (get @synced [kind name])) {:problem nil})))
+
+(defn settle!
+  "Record the verdict on `text` as `kind`/`name` reached by LOADING it, for a
+  loader that evaluates the text anyway: the cells at startup, which ran
+  each file's validator trial and then the same evaluation again. Holds or
+  clears the rejection as `verdict` does, and records a passing direct edit
+  as a version. Returns the text to run: `text` when it passed, else the
+  last version that passes (nil when none does)."
+  [kind name text problem]
+  (swap! verdicts assoc [kind name] {:text text :problem problem})
+  (hold! kind name (project-path kind name) text problem)
+  (if problem
+    (last-good kind name)
+    (do (record-file-edit! kind name text) text)))
 
 (defn check-written!
   "After a file tool wrote `path`: when it serves a role of the project's
