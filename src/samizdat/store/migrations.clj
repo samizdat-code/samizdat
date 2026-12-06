@@ -1406,7 +1406,16 @@
   on each search instead, which covers old rows and new ones the same way."
   ["CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(body)"])
 
+(def v68
+  "turns_fts STEMMED (karamazov-96i0): a task says `fails every Sunday` and
+  the turn that explains it said `Saturdays and Sundays`; unstemmed, the
+  two share no term. Rebuilt rather than altered — FTS5 fixes its tokenizer
+  at creation — and left empty, since logsearch indexes everything past the
+  highest rowid on the next search anyway."
+  ["DROP TABLE IF EXISTS turns_fts"
+   "CREATE VIRTUAL TABLE IF NOT EXISTS turns_fts USING fts5(body, tokenize='porter unicode61')"])
+
 (def migrations
   "Ordered. Index 0 is migration 1; PRAGMA user_version holds the count applied."
   [v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 v20 v21 v22 v23 v24
-   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65 v66 v67])
+   v25 v26 v27 v28 v29 v30 v31 v32 v33 v34 v35 v36 v37 v38 v39 v40 v41 v42 v43 v44 v45 v46 v47 v48 v49 v50 v51 v52 v53 v54 v55 v56 v57 v58 v59 v60 v61 v62 v63 v64 v65 v66 v67 v68])

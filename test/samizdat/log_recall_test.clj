@@ -13,6 +13,7 @@
             [samizdat.agent.loop]
             [samizdat.agent.state :as state]
             [samizdat.agent.tools :as tools]
+            [samizdat.agent.tools.knowledge :as knowledge-tools]
             [samizdat.security.flow :as flow]
             [samizdat.store.db :as db]
             [samizdat.store.journal :as journal]
@@ -54,7 +55,10 @@
       (is (empty? (logsearch/search c {:query "zebra" :limit 5}))))
     (testing "a turn recorded after the last search is found by the next one"
       (turn! c old "T0" 3 "shell" "{}" "quokka appears late")
-      (is (= [3] (mapv :turn (logsearch/search c {:query "quokka" :limit 5})))))))
+      (is (= [3] (mapv :turn (logsearch/search c {:query "quokka" :limit 5})))))
+    (testing "words match across inflection: a task says Sunday, the log said Sundays"
+      (turn! c old "T0" 4 "shell" "{}" "the provider answers 204 on Saturdays and Sundays")
+      (is (= [4] (mapv :turn (logsearch/search c {:query "fails every Sunday" :limit 5})))))))
 
 (defn- run-tool [c rid tool args]
   (tools/run-tool {:branch (state/new-branch {:id "B" :problem "p"})
@@ -127,9 +131,40 @@
     (is (string? block) "a previous run with turns is worth pointing at, even having learned nothing")
     (is (str/includes? block "recall"))
     (is (not (str/includes? block "What the last run learned")) "no heading over an empty list")
+    (is (not (str/includes? block "LOST")) "a run with no :distilled errors lost nothing")
     (testing "off in gates.edn, silent as before"
       (let [real gates/threshold]
         (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)
                                                 (assoc (real k) :enabled? false)
                                                 (real k)))]
           (is (nil? (#'samizdat.agent.loop/learned-block c nxt))))))))
+
+(deftest the-opening-shows-past-turns-matching-the-task
+  ;; In the run's opening, not the per-turn context block: the lean style,
+  ;; the default, sends no context block, so a hit placed there reached no
+  ;; eval run (karamazov-96i0). The opening is built before the run row
+  ;; exists, so nothing of the new run is in the log to exclude.
+  (let [{:keys [c old]} (two-runs)
+        {:keys [block turns]} (knowledge-tools/opening-log c "Report the average prc_v2 per category")]
+    (is (str/includes? block "FROM PAST RUNS"))
+    (is (str/includes? block "matched on the task statement"))
+    (is (str/includes? block "prc_v2 is the live column")
+        "the matching turn's text, unasked: a model that never calls recall still sees it")
+    (is (str/includes? block (str "fetch_turn({\"run\": \"" (subs old 0 8) "\", \"branch\": \"T0\", \"turn\": 2})")))
+    (is (some #{{:run old :branch "T0" :turn 2}} turns)
+        "what was shown, whole run ids, for the caller to journal as exposed")
+    (testing "a task that matches nothing in the log has no block"
+      (is (nil? (knowledge-tools/opening-log c "zzqx frobnicate"))))
+    (testing "an empty store has no block"
+      (is (nil? (knowledge-tools/opening-log (db/open! ":memory:") "prc_v2"))))
+    (testing ":opening-limit 0 in gates.edn turns it off"
+      (let [real gates/threshold]
+        (with-redefs [gates/threshold (fn [k] (if (= k :log-recall)
+                                                (assoc (real k) :opening-limit 0)
+                                                (real k)))]
+          (is (nil? (knowledge-tools/opening-log c "Report the average prc_v2 per category"))))))
+    (testing "the per-turn block does not repeat them"
+      (runs/finish-run! c old :completed "41.5")
+      (Thread/sleep 5)
+      (let [nxt (runs/start-run! c {:problem "Report the average prc_v2 per category"})]
+        (is (not (str/includes? (:text (#'samizdat.agent.loop/learned-block c nxt)) "FROM PAST RUNS")))))))

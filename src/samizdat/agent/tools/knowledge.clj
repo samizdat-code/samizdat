@@ -46,24 +46,43 @@
                     :to (when (and source_turn_to (not= source_turn_to source_turn_from))
                           source_turn_to)})))
 
-(defn- log-hits
+(defn log-hits
   "Past runs' turns matching `query`, as the reader sees them; [] when
-  gates.edn :log-recall is off or the search cannot run. A hit from a branch
+  gates.edn :log-recall is off or the search cannot run. `over` replaces
+  the gate's :limit and :snippet-tokens (the opening block's own). A hit from a branch
   that carried a flow label keeps its pointer and loses its text: recall
   shows these unasked, and the label is taken by opening the turn, not by
   searching."
-  [{:keys [conn run-id]} query]
-  (let [{:keys [enabled? limit snippet-tokens]} (gates/threshold :log-recall)]
+  [{:keys [conn run-id]} query & [over]]
+  (let [{:keys [enabled? limit snippet-tokens]} (merge (gates/threshold :log-recall) (into {} (remove (comp nil? val)) over))]
     (if-not (and enabled? conn (pos? (long (or limit 0))))
       []
       (->> (try (logsearch/search conn {:query query :exclude-run run-id
                                         :limit limit :snippet-tokens snippet-tokens})
                 (catch Throwable _ []))
            (mapv (fn [{:keys [run_id branch_id turn tool_name created_at snippet]}]
-                   {:run (short-run run_id) :branch branch_id :turn turn :tool tool_name
+                   {:run (short-run run_id) :run-id run_id :branch branch_id :turn turn :tool tool_name
                     :date (or (re-find #"^\d{4}-\d{2}-\d{2}" (str created_at)) (str created_at))
                     :snippet (str/trim (str/replace (str snippet) #"\s+" " "))
                     :withheld (some? (flow/encode (flow/label-at-rest conn run_id branch_id)))}))))))
+
+(defn opening-log
+  "The past turns closest to `problem`, for the run's opening: {:block
+  :turns}, or nil when there are none or gates.edn :log-recall
+  :opening-limit is 0. In the opening because a model that never calls
+  recall never sees a hit it has to ask for (GLM made no recall call in
+  any measured run, evals/memory), and because the lean style sends no
+  per-turn context block. Built before the run row exists, so there is
+  nothing of the run itself to leave out. :turns names what was shown,
+  whole run ids, for the caller to journal."
+  [conn problem]
+  (let [{:keys [enabled? opening-limit opening-snippet-tokens]} (gates/threshold :log-recall)]
+    (when (and enabled? (pos? (long (or opening-limit 0))))
+      (when-let [hits (not-empty (log-hits {:conn conn} problem
+                                           {:limit opening-limit
+                                            :snippet-tokens opening-snippet-tokens}))]
+        {:block (str/trim (prompt/render "log-recall" {:hits hits :opening true}))
+         :turns (mapv (fn [h] {:run (:run-id h) :branch (:branch h) :turn (:turn h)}) hits)}))))
 
 (defn- memory-line
   "One memory as the model reads it, with the two numbers that say why it is

@@ -38,9 +38,14 @@
 
 (def ^:private batch 500)
 
-(defn- body [{:keys [tool_name args assistant_text result]}]
-  (str/join " " [(str tool_name) (str args)
+(defn- body
+  "What the model said comes before the arguments: a snippet's window opens
+  near the matches, and a long command ahead of the conclusion it led to
+  spent the window on the command."
+  [{:keys [tool_name args assistant_text result]}]
+  (str/join " " [(str tool_name)
                  (or (some-> assistant_text message/strip-think-blocks) "")
+                 (str args)
                  (str result)]))
 
 (defn catch-up!

@@ -45,7 +45,7 @@ def worker(port):
         last = (out.stdout.strip().splitlines() or ["?"])[-1]
         try:
             r = json.loads(last)
-            last = f"{'SOLVED' if r.get('solved') else 'failed'} status={r.get('status')} linked_reads={r.get('linked_reads')} decider_shown={r.get('decider_shown')} recalls={r.get('recalls')} turns={r.get('turns')}"
+            last = f"{'SOLVED' if r.get('solved') else 'failed'} status={r.get('status')} linked_reads={r.get('linked_reads')} decider_shown={r.get('decider_shown')} recalls={r.get('recalls')} log_hits={r.get('log_hits_shown')} past_fetches={r.get('past_fetches')} opening_log={r.get('opening_log_hits')} decider_in_opening={r.get('decider_in_opening')} turns={r.get('turns')}"
         except (json.JSONDecodeError, TypeError):
             last = last + " " + out.stderr.strip()[-200:]
         print(arm, t, p, last, flush=True)

@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# One ARM on one TASK for one PASS of the memory-links A/B (karamazov-81fp):
-# copy the ledger fixture, seed its store with memories.edn, serve it, POST
-# the task, wait, run the task's hidden test, append one row to results.
+# One ARM on one TASK for one PASS of the memory A/Bs: copy the ledger
+# fixture, seed its store, serve it, POST the task, wait, run the task's
+# hidden test, append one row to results.
 #
 # Usage: PORT=4400 ./run.sh <arm> <task> [pass] [model]
+#   memory-links A/B (karamazov-81fp), memories.edn seeded whole:
 #   arm   flat    gates.edn :memory-links off: memory as it was
 #         linked  :memory-links on: a read carries the memories about the file
 #                 and the files it imports
+#   log-recall A/B (karamazov-96i0): the deciding facts are NOT memories;
+#   each is in one turn of the past runs in past-runs.edn, seeded into the
+#   journal. memories.edn is seeded without them, :memory-links on.
+#         nolog   gates.edn :log-recall off: past turns unreachable
+#         log     :log-recall on: recall lists matching past turns
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=${SAMIZDAT_REPO:-$(cd "$here/../.." && pwd)}
@@ -28,21 +34,32 @@ printf '{:roles {:default :%s}\n :run {:loop "loop"}}\n' "$model" > "$scratch/.s
 # Each arm sets the switch itself, so the result does not depend on the
 # shipped default (on since this A/B).
 case "$arm" in
-  flat) on=false ;;
-  linked) on=true ;;
+  flat) links=false; log=false; past=no ;;
+  linked) links=true; log=false; past=no ;;
+  nolog) links=true; log=false; past=yes ;;
+  log) links=true; log=true; past=yes ;;
   *) echo "unknown arm $arm" >&2; exit 2 ;;
 esac
-python3 - "$repo/resources/gates.edn" "$scratch/.samizdat/gates.edn" "$on" <<'PY'
+python3 - "$repo/resources/gates.edn" "$scratch/.samizdat/gates.edn" "$links" "$log" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
-pat = r"(:memory-links\n \{:value \{:enabled\? )(true|false)"
-assert len(re.findall(pat, s)) == 1, "gates.edn :memory-links block not found"
-open(sys.argv[2], "w").write(re.sub(pat, r"\g<1>" + sys.argv[3], s))
+for key, on in ((":memory-links", sys.argv[3]), (":log-recall", sys.argv[4])):
+    pat = r"(" + key + r"\n \{:value \{:enabled\? )(true|false)"
+    assert len(re.findall(pat, s)) == 1, f"gates.edn {key} block not found"
+    s = re.sub(pat, r"\g<1>" + on, s)
+open(sys.argv[2], "w").write(s)
 PY
 
 cd "$repo"
-jolt run "$here/seed.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/memories.edn" > "$scratch/.samizdat/seed.log" 2>&1 \
+# Memories first, then the past runs: what was remembered before them is not
+# "learned since the last run", so the opening block shows only the log.
+jolt run "$here/seed.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/memories.edn" \
+  "$([ "$past" = yes ] && echo --without-deciders)" > "$scratch/.samizdat/seed.log" 2>&1 \
   || { echo "seeding failed: $(tail -3 "$scratch/.samizdat/seed.log")" >&2; exit 1; }
+if [ "$past" = yes ]; then
+  jolt run "$here/seed-log.clj" "$scratch/.samizdat/samizdat.sqlite3" "$here/past-runs.edn" >> "$scratch/.samizdat/seed.log" 2>&1 \
+    || { echo "seeding the log failed: $(tail -3 "$scratch/.samizdat/seed.log")" >&2; exit 1; }
+fi
 
 HARNESS_ROOT=$scratch HARNESS_PORT=$port HARNESS_NREPL_PORT=$((port + 4000)) \
   jolt -m samizdat.core > "$scratch/.samizdat/serve.log" 2>&1 &
