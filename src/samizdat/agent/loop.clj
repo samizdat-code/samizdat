@@ -419,6 +419,31 @@
                                        (assoc f :branches (str/join ", " (:branches f))))
                                      files)})))))
 
+(defn- learned-from
+  "learned-block's {:text :ids} for `prev`, the run before, or nil."
+  [conn prev]
+  (let [rows (seq (knowledge/learned-since conn (:started_at prev)))
+        errors (seq (:errors (journal/last-note conn (:id prev) :distilled)))
+        ;; Its turns are searchable from recall (karamazov-96i0), which a
+        ;; model will not try unless it knows there is something there.
+        log? (and (:enabled? (gates/threshold :log-recall))
+                  (journal/any-turns? conn (:id prev)))]
+    (when (or rows errors log?)
+      {:text (prompt/render "learned-since"
+                            {:run (str (:id prev))
+                             :log log?
+                             ;; Whose word each is (the memory trap, 2611.07554v1).
+                             :memories (when rows
+                                         (str/join "\n" (map #(str "- " (:content %) " (" (:kind %)
+                                                                   ", written by " (:written-by %)
+                                                                   (when (:unverified %) ", one run") ")")
+                                                              (knowledge/with-provenance rows))))
+                             ;; nil, not []: Selmer's `if` takes an
+                             ;; empty vector as true, which announced a
+                             ;; LOST distillation under every block.
+                             :errors (some-> errors vec)})
+       :ids (mapv :id rows)})))
+
 (defn- learned-block
   "What the previous run learned about this project, as {:text :ids} — the
   block rendered and the rows in it — or nil.
@@ -435,28 +460,19 @@
   Absent and empty errors both mean clean: a run from before the note existed
   has nothing to report, not a failure."
   [conn run-id]
-  (when-let [prev (knowledge/last-run-before conn run-id)]
-    (let [rows (seq (knowledge/learned-since conn (:started_at prev)))
-          errors (seq (:errors (journal/last-note conn (:id prev) :distilled)))
-          ;; Its turns are searchable from recall (karamazov-96i0), which a
-          ;; model will not try unless it knows there is something there.
-          log? (and (:enabled? (gates/threshold :log-recall))
-                    (journal/any-turns? conn (:id prev)))]
-      (when (or rows errors log?)
-        {:text (prompt/render "learned-since"
-                              {:run (str (:id prev))
-                               :log log?
-                               ;; Whose word each is (the memory trap, 2611.07554v1).
-                               :memories (when rows
-                                           (str/join "\n" (map #(str "- " (:content %) " (" (:kind %)
-                                                                     ", written by " (:written-by %)
-                                                                     (when (:unverified %) ", one run") ")")
-                                                                (knowledge/with-provenance rows))))
-                               ;; nil, not []: Selmer's `if` takes an
-                               ;; empty vector as true, which announced a
-                               ;; LOST distillation under every block.
-                               :errors (some-> errors vec)})
-         :ids (mapv :id rows)}))))
+  (some->> (knowledge/last-run-before conn run-id) (learned-from conn)))
+
+(defn opening-learned
+  "learned-block for a run's opening, as {:block :ids}, or nil. Only for a
+  style that sends no per-turn context block — where learned-block is
+  otherwise shown, so no lean run ever saw it (karamazov-yiii) — and that
+  sets :learned-in-opening? in gates.edn :styles. The opening is built
+  before the run's row exists, so the previous run is the last that ended."
+  [conn config]
+  (let [s (gates/style config)]
+    (when (and s (false? (:context-block? s)) (:learned-in-opening? s))
+      (when-let [{:keys [text ids]} (some->> (knowledge/last-ended-run conn) (learned-from conn))]
+        {:block text :ids ids}))))
 
 (defn ledger-block
   "The run's ledger as a branch reads it: a claim made by a branch that had

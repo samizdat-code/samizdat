@@ -899,3 +899,31 @@
     (is (str/includes? text "a model") "a model's note is said to be one")
     (is (not (str/includes? text "not somebody's summary")))))
 
+
+(deftest a-lean-run-reads-what-the-last-run-learned-in-its-opening
+  ;; The lean style sends no per-turn context block, which is where
+  ;; learned-block is shown, so no lean run saw it (karamazov-yiii). The
+  ;; opening is built before the run's row exists: the previous run is the
+  ;; last one that ended.
+  (let [prev (runs/start-run! @conn {:problem "p"})
+        _ (Thread/sleep 5)
+        id (knowledge/remember! @conn {:content "The fx provider allows one request per second."
+                                       :kind "semantic" :origin :inferred :run-id prev})
+        _ (runs/finish-run! @conn prev :completed nil)
+        lean {:run {:style :lean}}
+        {:keys [block ids]} (samizdat.agent.loop/opening-learned @conn lean)]
+    (is (str/includes? block "one request per second"))
+    (is (str/includes? block "What the last run learned"))
+    (is (= [id] ids) "what was shown, for the caller to journal")
+    (testing "the full style shows it per turn instead, so not here too"
+      (is (nil? (samizdat.agent.loop/opening-learned @conn {}))))
+    (testing "off in the style, absent"
+      (let [real samizdat.agent.gates/threshold]
+        (with-redefs [samizdat.agent.gates/threshold
+                      (fn [k] (if (= k :styles)
+                                (assoc-in (real k) [:lean :learned-in-opening?] false)
+                                (real k)))]
+          (is (nil? (samizdat.agent.loop/opening-learned @conn lean))))))
+    (testing "no earlier run, nothing"
+      (let [fresh (db/open! ":memory:")]
+        (is (nil? (samizdat.agent.loop/opening-learned fresh lean)))))))
