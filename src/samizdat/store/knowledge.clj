@@ -1308,6 +1308,14 @@
                                WHERE ended_at IS NOT NULL AND ended_at <= ?
                                ORDER BY ended_at DESC LIMIT 1" t])))))
 
+(defn last-ended-run
+  "The most recent run that has ended, or nil: last-run-before for a run
+  whose row does not exist yet, as when its opening is being built."
+  [conn]
+  (first (db/fetch conn ["SELECT id, started_at, ended_at FROM runs
+                           WHERE ended_at IS NOT NULL
+                           ORDER BY ended_at DESC LIMIT 1"])))
+
 (defn standing
   "The memories with the highest standing, whatever they are about — what this
   project has LEARNED, as opposed to what it happens to be doing.

@@ -1021,6 +1021,9 @@
              ;; 284 over 40 full-style trials.
              :stuck :progress-stalled}
     :context-block? false
+    ;; With no context block, what the last run learned goes in the opening
+    ;; instead, or no lean run sees it (karamazov-yiii).
+    :learned-in-opening? true
     :system-prompt "system-lean"
     ;; Scope, check and report limits, by model family: the first key the provider or
     ;; model name starts with, else :default. agenc-core found DeepSeek Flash wrote 83%
@@ -1054,6 +1057,7 @@
              ;; 284 over 40 full-style trials.
              :stuck :progress-stalled}
     :context-block? false
+    :learned-in-opening? true
     :system-prompt "system-lean"
     :no-shell? true
     :scope-limits {:deepseek "lean-limits-deepseek" :glm "lean-limits-glm" :default "lean-limits"}
@@ -1067,7 +1071,8 @@
         what samizdat showed to be worth having: the clock gates and the time-left rung,
         refusing late breaking rewrites, and REPL work with code mode. :phase-rules and
         :gates are what stays on; :system-prompt names the frame; :lenient-done? holds done
-        to the rungs an advisory branch gets."}
+        to the rungs an advisory branch gets. :learned-in-opening? puts what the last run
+        learned in the opening, for a style with no context block to carry it."}
 
  :time-stamp
  {:value {:enabled? true}

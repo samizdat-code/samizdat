@@ -1329,9 +1329,12 @@
         ;; the opening, which every style sends, since a hit a model must
         ;; ask recall for is one GLM never sees.
         pastlog (try (knowledge-tools/opening-log conn problem) (catch Throwable _ nil))
+        ;; What the last run learned, for a style with no per-turn block to
+        ;; show it in (karamazov-yiii).
+        learned (try (branch-loop/opening-learned conn config) (catch Throwable _ nil))
         opening (instr/opening-context root
                                        (not-empty (str/join "\n\n" (keep (comp not-empty str :block)
-                                                                          [orient vocab pastlog])))
+                                                                          [learned orient vocab pastlog])))
                                        (gates/threshold :instructions))
         ;; THE ROW FIRST, then the caller, then everything that costs a model
         ;; call (karamazov-5fyo). api.control/start-run! blocks until on-start
@@ -1443,6 +1446,10 @@
                                 {:data {:names (:names orient)
                                         :found (:found orient)
                                         :chars (count (str (:block orient)))}})
+                 (catch Throwable _ nil)))
+        _ (when (seq (:ids learned))
+            (try (journal/note! conn run-id :exposed
+                                {:data {:via "learned" :ids (:ids learned)}})
                  (catch Throwable _ nil)))
         ;; What the opening showed of the log, as memories shown are.
         _ (when pastlog
