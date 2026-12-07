@@ -14,6 +14,7 @@
 ;; glob-scoped interceptors match on.
 (ns cells.loop
   (:require [clojure.string :as str]
+            [clojure.tools.logging :as log]
             [mycelium.cell :as cell]
             [samizdat.agent.budget :as budget]
             [samizdat.agent.compaction :as cmp]
@@ -27,6 +28,7 @@
             [samizdat.agent.revise :as revise]
             [samizdat.agent.roles :as roles]
             [samizdat.agent.state :as state]
+            [samizdat.cancel :as cancel]
             [samizdat.memory.links :as links]
             [samizdat.prompt :as prompt]
             [samizdat.store.journal :as journal]
@@ -302,7 +304,14 @@
    :input  [:map [:branch :map] [:turn :int] [:parsed :any]]
    :output [:map [:branch :map] [:result :any] [:tool :any]]}
   (fn [ctx {:keys [branch turn parsed] :as data}]
-    (let [out (link-memories ctx parsed (turn/tool-step ctx branch turn parsed))]
+    (let [out (turn/tool-step ctx branch turn parsed)
+          ;; An annotation on a result that already ran: if it fails, the
+          ;; result goes out without it. Run da3ee90b lost every worker to it.
+          out (try (link-memories ctx parsed out)
+                   (catch Throwable e
+                     (when (cancel/control-signal? e) (throw e))
+                     (log/warn "memory links skipped:" (or (ex-message e) (str e)))
+                     out))]
       (merge data (update out :branch
                           #(->> %
                                 (fold-closed-task ctx parsed branch)

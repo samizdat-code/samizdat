@@ -1017,7 +1017,7 @@
   (:compiled (workflow/load-loop! conn (or (get-in config [:run :beam])
                                           beam-manifest-name))))
 
-(defn- unwrap-round-error
+(defn unwrap-round-error
   "The exception a cell actually threw, out of mycelium's execution wrapper.
 
   Two reasons this matters, and both bit on the first manifest-driven run.

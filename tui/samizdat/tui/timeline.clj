@@ -205,20 +205,27 @@
         ;; score, the harness's notes — folds to one line: the person reads the
         ;; status of the work, and these are the machinery of getting there.
         aside (fn [e] (if (and (= :say (:kind e)) (aside? (:role e))) (assoc e :kind :aside) e))
+        ;; A steer still waiting for its boundary is drawn LAST, below
+        ;; whatever the agent said since it was sent: sorted by when it was
+        ;; sent, it sank under the reply that went on without it, and read as
+        ;; heard and ignored. It takes its place in time once applied.
+        {waiting true sent false} (group-by (comp boolean :pending?)
+                                            (steer-entries interventions branch-id issued-by))
         later (sort-by :at
                        (concat (all-turn-entries turns text banner)
-                               (steer-entries interventions branch-id issued-by)
+                               sent
                                (note-entries notes by-kind)
                                ;; What this TUI printed: command output, /help.
                                (for [n local-notes]
                                  {:key (:key n) :role :system :kind :say
-                                  :at (:at n) :text (:text n)})))]
-    (cond-> (vec (cond->> (map (comp aside relabel) later)
-                   (not (str/blank? (str problem)))
-                   (cons {:key "problem" :role :user :kind :say :at "" :text (str problem)})))
-      (not (str/blank? (str answer)))
-      (conj {:key "answer" :role :agent :kind :say :final? true :text (str answer)})
-      end (conj end))))
+                                  :at (:at n) :text (:text n)})))
+        es (cond-> (vec (cond->> (map (comp aside relabel) later)
+                          (not (str/blank? (str problem)))
+                          (cons {:key "problem" :role :user :kind :say :at "" :text (str problem)})))
+             (not (str/blank? (str answer)))
+             (conj {:key "answer" :role :agent :kind :say :final? true :text (str answer)})
+             end (conj end))]
+    (with-meta (into es (sort-by :at waiting)) {:waiting (count waiting)})))
 
 ;; The last answer, and what it was made from. Every frame asks — a keystroke
 ;; is a frame — and rebuilding it from every turn row was 108ms of a 170ms
@@ -267,8 +274,12 @@
                       (= "active" (str (:status (first (filter #(= (:branch-id state) (:id %))
                                                                 (get-in state [:detail :branches]))))))
                       (empty? (:approvals state)))
-        live (live-entries (get-in state [:live (:branch-id state)]) working?)]
-    (if (seq live) (into es live) es)))
+        live (live-entries (get-in state [:live (:branch-id state)]) working?)
+        ;; The reply being written goes above the steers still waiting.
+        cut (- (count es) (or (:waiting (meta es)) 0))]
+    (if (seq live)
+      (-> (subvec es 0 cut) (into live) (into (subvec es cut)))
+      es)))
 
 (defn fold-id
   "The id of the fold an entry's body would sit behind."

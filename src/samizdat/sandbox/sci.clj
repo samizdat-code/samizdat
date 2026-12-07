@@ -107,7 +107,8 @@
     ;; tools only through the tool path's policy and approval.
     samizdat.agent.beam
     {:vars [advance-all await-cap-decision! await-resume! drain-directives! ensure-scored finish-now?
-            record-inactive! round-max-turns with-live-loop select-done-branch spawn-children! spent-tokens]
+            record-inactive! round-max-turns with-live-loop select-done-branch spawn-children! spent-tokens
+            unwrap-round-error]
      :effects #{:net :db :run}}
 
     ;; Token-budget reservations for calls in flight (karamazov-05z0.3). In
@@ -328,7 +329,7 @@
 
     ;; The supervisor's queued directives: read, and resolved once applied.
     samizdat.store.interventions
-    {:vars [history outcomes payload pending resolve! text-of turns-asked workflow-kinds]
+    {:vars [history outcomes payload pending resolve! said text-of turns-asked workflow-kinds]
      :effects #{:db}}
 
     ;; The run's record of what each command led to, scored, and what to say

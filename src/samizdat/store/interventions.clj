@@ -204,7 +204,31 @@
    (db/fetch conn ["SELECT * FROM interventions
                       WHERE run_id = ? AND status = 'pending'
                         AND (branch_id = ? OR branch_id IS NULL) ORDER BY id"
-                     run-id branch-id])))
+                     run-id branch-id]))
+  ([conn run-id branch-id also]
+   ;; `also`: other branches whose directives this branch takes as its own
+   ;; while it runs — a workflow worker standing in for the host branch a
+   ;; front end addresses.
+   (if-let [also (seq (remove #(= branch-id %) (distinct also)))]
+     (db/fetch conn (into [(str "SELECT * FROM interventions
+                                   WHERE run_id = ? AND status = 'pending'
+                                     AND (branch_id IS NULL OR branch_id IN ("
+                                (str/join ", " (repeat (inc (count also)) "?"))
+                                ")) ORDER BY id")
+                           run-id branch-id]
+                          also))
+     (pending conn run-id branch-id))))
+
+(defn said
+  "The words `issuer`'s applied `message` directives carried into a run,
+  oldest first: what it has been told, for a boundary that has to keep it in
+  view after the turn it landed on."
+  [conn run-id issuer]
+  (into [] (keep (comp not-empty str/trim str text-of))
+        (db/fetch conn ["SELECT * FROM interventions
+                           WHERE run_id = ? AND kind = 'message' AND status = 'applied'
+                             AND issued_by = ? ORDER BY id"
+                        run-id issuer])))
 
 (defn paused?
   "Whether this run is currently paused: the most recently APPLIED pause or

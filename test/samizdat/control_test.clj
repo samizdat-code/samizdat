@@ -627,6 +627,23 @@
       (#'aloop/drain-directives! {:conn c :run-id rid :beam? false :max-turns 40} (branch "B1") 2)
       (is (= "pending" (:status (first (interventions/history c rid))))))))
 
+(deftest the-supervisor-does-not-receive-its-own-run-wide-message
+  ;; Run da3ee90b: the supervisor's `intervene` with no branch was drained by
+  ;; the supervisor's own next turn and came back to it as "The supervisor has
+  ;; intervened... Act on it", while the team it was meant for never saw it.
+  (with-db [c]
+    (let [rid (runs/start-run! c {:problem "p"})]
+      (interventions/submit! c rid {:kind "message" :issued-by "supervisor"
+                                    :payload {:text "carry the recon forward"}})
+      (let [sup (#'aloop/drain-directives! {:conn c :run-id rid :beam? false :max-turns 40}
+                                           (assoc (branch "SUP") :role :supervisor) 2)]
+        (is (nil? (:pending-directive sup)))
+        (is (= "pending" (:status (first (interventions/history c rid))))
+            "left for a branch it was meant for"))
+      (let [b1 (#'aloop/drain-directives! {:conn c :run-id rid :beam? false :max-turns 40}
+                                          (branch "B1") 2)]
+        (is (= "carry the recon forward" (:payload-text (:pending-directive b1))))))))
+
 (deftest a-workflow-kind-is-refused-where-no-boundary-would-apply-it
   ;; A turn-at-a-time workflow has no round boundary, so these sat queued for the
   ;; whole run while the supervisor believed they were on their way.

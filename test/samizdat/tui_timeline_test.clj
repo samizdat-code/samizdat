@@ -39,7 +39,7 @@
                             {:id 2 :branch_id "B2" :kind "message" :issued_by "human"
                              :payload "not this branch" :created_at "2026-09-23T10:00:03.500Z"}
                             {:id 3 :branch_id nil :kind "cull" :issued_by "supervisor"
-                             :payload "B3 is stuck" :status "pending"
+                             :payload "B3 is stuck" :status "applied"
                              :created_at "2026-09-23T10:00:06.000Z"}]}
    :branch {:turns [{:turn 1 :tool_name "read_file" :args "{\"path\":\"src/lex.clj\"}"
                      :result "(ns lex)" :category "neutral" :created_at "2026-09-23T10:00:02.000Z"}
@@ -64,12 +64,28 @@
       (is (= "look at the lexer" (:text (nth es 4)))))
     (testing "another branch's steer is not in this branch's story"
       (is (not-any? #(= "not this branch" (:text %)) es)))
-    (testing "a steer that is not a message says what kind it is, and one not applied yet says so"
+    (testing "a steer that is not a message says what kind it is"
       (let [cull (nth es 8)]
         (is (= "[cull] B3 is stuck" (:text cull)))
-        (is (:pending? cull))))
+        (is (not (:pending? cull)))))
     (testing "a note with nothing to say at its path says what it has"
       (is (re-find #"done" (:text (last es)))))))
+
+(deftest a-pending-interjection-stays-below-the-reply-being-written
+  (let [pending {:id 7 :branch_id "B1" :kind "message" :issued_by "human"
+                 :payload "{\"text\":\"use the other API\"}" :status "pending"
+                 :created_at "2026-09-23T10:00:01.000Z"}
+        s (-> state
+              (update-in [:detail :interventions] conj pending)
+              (assoc :live {"B1" {:text "Writing it"}}))
+        es (tl/entries s settings)]
+    (testing "sent before the turns that followed it, it is still drawn last while it waits, saying so"
+      (is (= ["use the other API" true] ((juxt :text :pending?) (last es))))
+      (is (= "Writing it" (:text (last (butlast es))))))
+    (testing "applied, it takes its place in time"
+      (let [es (tl/entries (assoc-in s [:detail :interventions 3 :status] "applied") settings)]
+        (is (= "use the other API" (:text (second es))))
+        (is (= "Writing it" (:text (last es))))))))
 
 (deftest a-tool-entry-carries-what-its-chamber-draws
   (let [[_ _ _ read-tool] (tl/entries state settings)]

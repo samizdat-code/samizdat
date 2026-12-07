@@ -717,7 +717,7 @@
         conn (db/open! ":memory:")
         rid (runs/start-run! conn {:problem "p"})]
     (interventions/submit! conn rid {:kind "finish" :payload {:text "the check holds"}})
-    (is (= "the check holds" (:finish (drain {:conn conn :run-id rid} 1))))
+    (is (= "the check holds" (:finish (drain {:conn conn :run-id rid} 1 "B1"))))
     (is (= "applied" (:status (first (interventions/history conn rid)))))))
 
 ;; End to end through the real beam and the real turn loop, karamazov-i692: what
@@ -913,3 +913,76 @@
     (is (empty? (:ideate @calls)))
     (is (seq (:plan @calls)) "the plan is still made")
     (is (seq (:manage @calls)) "and the manager still picks the first task")))
+
+(defn- host-branch
+  "The branch a front end shows for a team-solve run: the one no worker or
+  supervisor holds."
+  [conn rid]
+  (some #(when-not (re-find #"^(W\d+|SUP)$" (str (:id %))) (:id %))
+        (runs/branches conn rid)))
+
+(deftest a-persons-words-to-the-team-reach-the-worker-and-stay-with-the-manager
+  ;; Run da3ee90b: the TUI sends a steer to the branch on screen, the host
+  ;; branch, and no boundary drained it. The manager read run-wide messages
+  ;; only and the workers their own, so it sat "not applied yet" all run.
+  (let [conn (db/open! ":memory:")
+        d (problem-dir)
+        calls (atom {})
+        said? #(str/includes? (str/join "\n" (map (comp str :content) %)) "use the other API")
+        r (with-redefs [llm/chat
+                        (scripted {:calls calls
+                                   :manager (fn [i] (if (< i 2) {:next (str "go " i)} {:status "done"}))
+                                   :worker (fn [messages]
+                                             (let [all (str/join "\n" (map (comp str :content) (rest messages)))
+                                                   rid (:id (first (runs/list-runs conn)))]
+                                               (cond
+                                                 ;; W1's first turn: the person speaks while it works.
+                                                 (and (str/includes? all "YOUR TASK: go 0")
+                                                      (not (str/includes? all "<tool_result")))
+                                                 (do (interventions/submit! conn rid {:branch-id (host-branch conn rid)
+                                                                                      :kind "message"
+                                                                                      :payload {:text "use the other API"}})
+                                                     {:content (json-call "read_file" {"path" "tests/1.in"})
+                                                      :finish-reason "stop"})
+
+                                                 (str/includes? all "<tool_result tool=\"write_file\"")
+                                                 {:content (json-call "done" {"answer" finished}) :finish-reason "stop"}
+
+                                                 ;; W1 gets it wrong, so there is a W2.
+                                                 :else
+                                                 {:content (json-call "write_file" {"path" "solution.py"
+                                                                                    "content" (if (str/includes? all "YOUR TASK: go 0") wrong right)})
+                                                  :finish-reason "stop"})))})]
+            (run conn d))
+        rid (:run-id r)
+        worker-calls (:worker @calls)]
+    (testing "it is applied, not left pending"
+      (is (empty? (interventions/pending conn rid)) (pr-str (interventions/pending conn rid))))
+    (testing "the worker running when it was sent hears it on its next turn, as a person's"
+      (let [w1-second (second worker-calls)]
+        (is (said? w1-second))
+        (is (str/includes? (str/join "\n" (map (comp str :content) w1-second)) "A human has intervened"))))
+    (testing "every manager call after it carries it, as the person's words"
+      (let [later (rest (:manage @calls))]
+        (is (seq later))
+        (is (every? said? later))
+        (is (every? #(str/includes? (str/join "\n" (map (comp str :content) %)) "THE PERSON") later))))
+    (testing "and so does the next worker's task"
+      (let [w2-first (first (filter #(str/includes? (str/join "\n" (map (comp str :content) %)) "YOUR TASK: go 1")
+                                    worker-calls))]
+        (is (some? w2-first))
+        (is (said? w2-first))))))
+
+(deftest a-cut-task-ends-on-a-word-and-says-it-was-cut
+  (let [conn (db/open! ":memory:")
+        d (problem-dir)
+        calls (atom {})
+        long-task (str "Write the solution. " (str/join " " (repeat 120 "carefully")) " then stop.")
+        r (with-redefs [llm/chat (scripted {:calls calls :programs [right]
+                                            :manager (fn [i] (if (zero? i) {:next long-task} {:status "done"}))})]
+            (with-policy {:repo-task-chars 100} #(run conn d)))
+        task (some #(second (re-find #"YOUR TASK: ([^\n]*)" (str/join "\n" (map (comp str :content) %))))
+                   (:worker @calls))]
+    (is (= :completed (:status r)) (pr-str (:status r)))
+    (is (str/ends-with? (str task) "…") (pr-str task))
+    (is (re-find #"carefully …$" (str task)) "on a word boundary")))

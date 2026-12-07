@@ -1615,7 +1615,11 @@
                                          turn)
                  b)))))
      branch
-     (interventions/pending conn run-id (:id branch)))))
+     ;; :directives-also: branches a workflow has this one stand in for. Never
+     ;; a branch's own words: the supervisor's run-wide message came back to
+     ;; the supervisor as an order, and the team never saw it (run da3ee90b).
+     (remove #(and (:role branch) (= (str (:issued_by %)) (name (:role branch))))
+             (interventions/pending conn run-id (:id branch) (:directives-also ctx))))))
 
 (defn apply-effects
   "Apply the fired gate's branch-state effects (drg-4026 #4).
