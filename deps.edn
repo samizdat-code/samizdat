@@ -157,12 +157,12 @@
          ;; grammar in place of a hand-rolled quote-aware scanner
          ;; (karamazov-41a.5). The jolt port — .cljc sources, no deps of its
          ;; own; needs jolt past 0.6.8 (jolt-lang/jolt#567), which the
-         ;; :jolt/min-version above already requires. The commits past v1.5.0
-         ;; touch only CI, the README and a test, so the tag is the same src.
+         ;; :jolt/min-version above already requires. v1.5.1 builds the
+         ;; ABNF grammar parser on first use instead of at load.
          jolt-lang/instaparse
-         {:git/url "https://github.com/jolt-lang/instaparse"
-          :git/tag "v1.5.0"
-          :git/sha "4f6d41d888ade2886109bb2dffb9178f65caa90e"}
+         {:git/url "https://github.com/jlt-commons/instaparse"
+          :git/tag "v1.5.1"
+          :git/sha "d01804ea68657fd947936ead6774fc0cc3b13f04"}
 
          ;; Selmer renders every prompt template ({{...}} placeholders). Its
          ;; java.time FormatStyle use needs jolt-lang/time (below); prompts
