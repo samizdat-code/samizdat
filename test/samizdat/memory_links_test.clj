@@ -74,6 +74,17 @@
                      :args {:command "cat ledger/fx.py; echo ---; head -n 5 tests/test_db.py && sed -n '1,9p' src/app/db.clj | cat; cd ledger && cat db/session.py"}})))
       (is (empty? (reads {:name "shell" :args {:command "python3 tests/test_db.py; ls src"}}))
           "running or listing a file is not reading it"))
+    (testing "a cd to an absolute path"
+      ;; Run da3ee90b: `cd /abs && ...` threw out of the dispatch cell —
+      ;; (io/file root base "/abs") — and killed every worker that ran one.
+      (is (= ["ledger/fx.py"] (reads {:name "shell" :args {:command (str "cd " dir "/ledger && cat fx.py")}}))
+          "inside the root is followed")
+      (is (empty? (reads {:name "shell" :args {:command "cd /tmp && cat ledger/fx.py"}}))
+          "outside the root reads nothing of the project's")
+      (is (= ["ledger/fx.py"] (reads {:name "shell" :args {:command (str "cd /tmp; cd " dir " && cat ledger/fx.py")}}))
+          "and coming back is followed too")
+      (is (empty? (reads {:name "shell" :args {:command "cd .. && cat ledger/fx.py"}}))
+          "a relative cd that leaves the root leaves it"))
     (testing "code-mode reads by a literal path"
       (is (= ["src/app/core.clj" "ledger/fx.py"]
              (reads {:name "eval" :args {:code "(do (cat \"src/app/core.clj\") (slurp \"ledger/fx.py\") (cat x))"}}))))))
@@ -90,6 +101,16 @@
 
 (defn- dispatch [ctx branch path result]
   (dispatch* ctx branch {:name "read_file" :args {:path path}} result))
+
+(deftest a-link-that-fails-does-not-take-the-turn-down
+  ;; The annotation is extra. Run da3ee90b lost every worker to it.
+  (cells/load-cells!)
+  (let [dir (tree)
+        conn (db/open! ":memory:")
+        ok {:result "1 (ns app.core ...)" :category :neutral}
+        out (with-redefs [links/read-paths (fn [& _] (throw (IllegalArgumentException. "/tmp is not a relative path")))]
+              (dispatch {:root dir :conn conn} {:id "B1" :messages []} "src/app/core.clj" ok))]
+    (is (= "1 (ns app.core ...)" (get-in out [:result :result])))))
 
 (deftest a-read-carries-the-memories-linked-to-the-file-once-per-branch
   (cells/load-cells!)

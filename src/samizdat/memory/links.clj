@@ -183,10 +183,32 @@
     (when (and rel (.isFile (io/file root rel)) (rel-to root (io/file root rel)))
       (rel-to root (io/file root rel)))))
 
+(defn- cd-to
+  "Where `cd target` leaves a command that was at `base`: a root-relative
+  directory (\"\" for the root itself), or nil once it is outside the root,
+  where a relative read is not a project file. `base` nil is outside already.
+  An absolute target used to be joined under the root, and io/file refuses
+  that: `cd /abs && ...` threw out of the dispatch cell and killed every
+  worker that ran one (run da3ee90b)."
+  [root base target]
+  (let [t (str/replace (str target) #"^['\"]|['\"]$" "")
+        home (System/getProperty "user.home")
+        t (cond (or (str/blank? t) (= "~" t)) home
+                (str/starts-with? t "~/") (str home (subs t 1))
+                :else t)
+        dir (cond (.isAbsolute (io/file t)) (io/file t)
+                  base (io/file (str root (when (seq base) (str "/" base))) t))]
+    (when (and dir (.isDirectory ^java.io.File dir))
+      (let [canon (.getCanonicalPath ^java.io.File dir)]
+        (if (= canon (.getCanonicalPath (io/file root)))
+          ""
+          (rel-to root canon))))))
+
 (defn- shell-reads
   "The project files a shell command hands to one of `readers` as an
   argument: `cat a b`, `head -n 5 a`, `sed -n '1,9p' a`, each segment of a
-  `;`, `&&`, `||` or `|` chain, after a `cd` within the root."
+  `;`, `&&`, `||` or `|` chain, following each `cd` — none while it is
+  outside the root."
   [root command readers]
   (let [readers (set readers)]
     (loop [segs (str/split (str command) #"&&|\|\||;|\||\n") base "" out []]
@@ -195,11 +217,10 @@
               head (some-> (first toks) (str/split #"/") last)]
           (cond
             (= "cd" head)
-            (recur (rest segs) (let [d (str/replace (str (second toks)) #"^\./|/$" "")]
-                                 (if (and (seq d) (.isDirectory (io/file root base d)))
-                                   (str (when (seq base) (str base "/")) d)
-                                   base))
-                   out)
+            (recur (rest segs) (cd-to root base (second toks)) out)
+
+            (nil? base) (recur (rest segs) base out)
+
             (readers head)
             (recur (rest segs) base
                    (into out (keep #(when-not (str/starts-with? % "-") (existing-file root base %)) (rest toks))))

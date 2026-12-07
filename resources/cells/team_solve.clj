@@ -15,6 +15,7 @@
   (:require [clojure.string :as str]
             [mycelium.cell :as cell]
             [mycelium.core :as myc]
+            [samizdat.agent.beam :as beam]
             [samizdat.agent.gates :as gates]
             [samizdat.agent.gitdiff :as gitdiff]
             [samizdat.agent.loop :as turn]
@@ -37,6 +38,18 @@
 (defn- clip [s n]
   (let [s (str s)]
     (if (> (count s) n) (subs s 0 n) s)))
+
+(defn- clip-words
+  "`s` cut to at most `n` characters on a word, saying it was cut. A task cut
+  mid-word read to the worker, and to the summarizer after it, as a task
+  statement that had been lost (run da3ee90b)."
+  [s n]
+  (let [s (str s)]
+    (if (<= (count s) n)
+      s
+      (let [head (subs s 0 (max 0 (- n 2)))
+            at (.lastIndexOf head " ")]
+        (str (str/trimr (if (pos? at) (subs head 0 at) head)) " …")))))
 
 ;; --- the ledger ---------------------------------------------------------------
 
@@ -289,12 +302,21 @@
 
 ;; --- the supervisor's directives ------------------------------------------------
 
+(defn- person-said
+  "What the person has told this run, oldest first, one line each; nil when
+  nothing."
+  [{:keys [conn run-id]}]
+  (some->> (interventions/said conn run-id "human") seq
+           (map #(str "- " %)) (str/join "\n")))
+
 (defn- drain-directives
-  "Apply what the supervisor queued for this workflow's boundary. Returns
-  {:retask text :stop why :finish answer :budget n :guidance text}. Directives scoped to a
-  branch are that branch's own, and a `message` to the whole run has no worker
-  to reach here, so the manager reads it."
-  [{:keys [conn run-id]} round]
+  "Apply what was queued for this workflow's boundary. Returns
+  {:retask text :stop why :finish answer :budget n :guidance text :person text}.
+  Directives scoped to a worker are that worker's own. A `message` to the
+  whole run, or to `host` — the run's own branch, the one a front end shows
+  and so the one a person's steer is addressed to — is the team's: the
+  manager reads it, a person's as :person and anyone else's as :guidance."
+  [{:keys [conn run-id]} round host]
   (reduce
    (fn [acc d]
      (let [applied! (fn [m]
@@ -308,7 +330,11 @@
          "budget" (if-let [n (interventions/turns-asked d)]
                     (applied! {:budget n})
                     acc)
-         "message" (if (nil? (:branch_id d)) (applied! {:guidance text}) acc)
+         "message" (if (or (nil? (:branch_id d)) (= host (:branch_id d)))
+                     (applied! (if (= "human" (str (:issued_by d)))
+                                 {:person text}
+                                 {:guidance text}))
+                     acc)
          acc)))
    {}
    (interventions/pending conn run-id)))
@@ -751,7 +777,10 @@
     (let [p (policy)
           l (ledger ctx)
           round (or (:round l) 0)
-          drained (drain-directives ctx round)
+          drained (drain-directives ctx round (get-in data [:branch :id]))
+          ;; Everything the person has said to the team, not only what landed
+          ;; since the last round: a constraint holds until they lift it.
+          person (person-said ctx)
           budget (:budget drained)
           l (if budget (save-ledger! ctx {:worker-turns budget}) l)]
       (cond
@@ -786,7 +815,9 @@
             (assoc data :team-solve/go :verify))
 
         (program? ctx)
-        (program-manage ctx data l round (:guidance drained))
+        (program-manage ctx data l round (some->> [(:guidance drained)
+                                                   (when person (str "The person who asked for this says:\n" person))]
+                                                  (remove nil?) seq (str/join "\n\n")))
 
         :else
         (let [reply (ask ctx :manager :manage
@@ -799,6 +830,7 @@
                                          :latest (:latest l)
                                          :proposals (str/join "\n" (map #(str "- " %) (:proposals l)))
                                          :guidance (:guidance drained)
+                                         :person person
                                          :time-left (gates/run-time-left ctx)}))
               sec (sections/parse reply)
               status (if (str/starts-with? (str/lower-case (str/trim (str (get sec "STATUS")))) "done")
@@ -807,7 +839,7 @@
               ;; programme took the worker's entire budget. The worker has the request.
               next-task (some-> (or (first (sections/bullets (get sec "NEXT")))
                                     (some-> (get sec "NEXT") str/trim not-empty))
-                                (clip (:repo-task-chars p)))
+                                (clip-words (:repo-task-chars p)))
               curated (or (not-empty (parse-tasks (get sec "TASKS") (:max-tasks p))) (:tasks l))
               ;; Manager continued but named nothing: the first open task.
               next-task (or next-task
@@ -880,8 +912,9 @@
 ;; its owners; this is that rule for a team-solve worker.
 (defn- close-worker!
   "Close worker branch `bid` with how its loop ended: still active means it hit
-  its cap (exhausted), no branch back means it threw (abandoned)."
-  [conn run-id bid out]
+  its cap (exhausted), no branch back means it threw (abandoned), and `why`
+  says what it threw."
+  [conn run-id bid out & [why]]
   (let [b (:branch out)
         s (:status b)
         error? (or (nil? b) (= :error (:verdict out)))
@@ -889,13 +922,13 @@
                      (contains? #{:done :abandoned :culled :exhausted} s) s
                      :else :exhausted)]
     (runs/close-branch! conn run-id bid status
-                        (or (:inactive-reason b) (when error? "the worker failed")))))
+                        (or (:inactive-reason b) (when error? (or why "the worker failed"))))))
 
 (defn- run-solver
   "One worker on one task: its own branch, a fresh context, a turn cap, and a board
   row it holds, so the tree's single-writer rule sees whose change this is. A crash
   is a result, so the manager and the supervisor can both read it."
-  [{:keys [conn run-id] :as ctx} bid prob title turns]
+  [{:keys [conn run-id] :as ctx} bid prob title turns host]
   (let [task-id (tasks/create! conn {:title (clip title (:report-chars (policy))) :body prob
                                      :run-id run-id :contract prob})
         work-exists? (boolean (artifact? ctx))]
@@ -904,7 +937,10 @@
             rctx (wf/role-ctx ctx :solver)
             t (get-in (policy) [:temperatures :work])
             rctx (cond-> (assoc rctx :max-turns turns)
-                   t (assoc-in [:llm-config :temperature] t))
+                   t (assoc-in [:llm-config :temperature] t)
+                   ;; While it works the worker IS the team: a steer to the
+                   ;; host branch reaches it at its next turn, not a round later.
+                   host (assoc :directives-also [host]))
             _ (runs/open-branch! conn run-id {:branch-id bid :problem prob :role :solver
                                               :prompt-suffix suffix})
             claimed (tasks/claim! conn task-id run-id bid)
@@ -927,9 +963,17 @@
          :reason (get-in out [:branch :inactive-reason])})
       (catch Throwable e
         (when (cancel/control-signal? e) (throw e))
-        (try (tasks/release! conn task-id bid) (catch Throwable _ nil))
-        (try (close-worker! conn run-id bid nil) (catch Throwable _ nil))
-        {:verdict :error :reason (or (ex-message e) (str e))}))))
+        ;; The cause, not mycelium's wrapper: every worker of run da3ee90b
+        ;; died as "execution error", and the supervisor spent its pass
+        ;; guessing at what that was.
+        (let [{:keys [throwable node]} (beam/unwrap-round-error e)
+              why (str (when node (str (name node) ": ")) (or (ex-message throwable) (str throwable)))]
+          (try (journal/note! conn run-id :stage-error
+                              {:branch-id bid :data {:stage (some-> node name) :error why}})
+               (catch Throwable _ nil))
+          (try (tasks/release! conn task-id bid) (catch Throwable _ nil))
+          (try (close-worker! conn run-id bid nil why) (catch Throwable _ nil))
+          {:verdict :error :reason why})))))
 
 (defn- attempt-trace
   "The worker's last turns, for the cutoff summarizer to read."
@@ -964,13 +1008,14 @@
                                :notes (:notes l)
                                :current (current-work ctx)
                                :task (:task l)
+                               :person (person-said ctx)
                                :samples samples?
                                :target (:artifact p)
                                :verify-cmd (get-in config [:run :verify-cmd])})
           l (save-ledger! ctx {:round round})
           _ (position! ctx :work l)
           tree-before (gitdiff/work-tree-id (:root ctx))
-          r (run-solver ctx bid prob (:task l) (worker-turn-cap ctx l p))
+          r (run-solver ctx bid prob (:task l) (worker-turn-cap ctx l p) (get-in data [:branch :id]))
           tree-after (gitdiff/work-tree-id (:root ctx))
           finished? (= :done (:verdict r))
           sec (sections/parse (:answer r))
@@ -1047,13 +1092,13 @@
 
 (defn- await-directive
   "Poll the supervisor's queue, bounded. {} on timeout."
-  [{:keys [conn run-id] :as ctx} round wait-ms poll-ms]
+  [{:keys [conn run-id] :as ctx} round host wait-ms poll-ms]
   (let [seen (count (journal/notes conn run-id :oversight))]
     (loop [left wait-ms]
-      (let [d (drain-directives ctx round)
+      (let [d (drain-directives ctx round host)
             said (when-not (seq d) (supervisor-concluded ctx seen))]
         (cond
-          (seq (select-keys d [:retask :stop :finish :guidance])) d
+          (seq (select-keys d [:retask :stop :finish :guidance :person])) d
           said {:guidance said}
           (<= left 0) d
           :else (do (cancel/sleep! poll-ms) (recur (- left poll-ms))))))))
@@ -1078,21 +1123,23 @@
           _ (signal! ctx :stuck :unstick
                      (str why ". Round " round ", last check: " (get-in l [:gate :summary])
                           ". Answer with intervene kind retask (the next task) or stop."))
-          d (await-directive ctx round (:unstick-wait-ms p) (:unstick-poll-ms p))
+          d (await-directive ctx round (get-in data [:branch :id]) (:unstick-wait-ms p) (:unstick-poll-ms p))
           out (cond
                 (:stop d) {:go :verify :by "supervisor" :stopped (:stop d)}
                 (:finish d) {:go :verify :by "supervisor"}
                 (:retask d) {:go :work :by "supervisor" :task (:retask d)}
                 ;; Silence on a program is what their loop does on a repeated task.
+                (and (program? ctx) (:person d)) {:go :work :by "person" :task (:person d)}
                 (and (program? ctx) (:guidance d)) {:go :work :by "supervisor" :task (:guidance d)}
                 (program? ctx) {:go :work :by "method" :final? true}
                 (> n (:max-unsticks p)) {:go :work :by "bound" :final? true
                                          :task (str/trim (prompt/prompt "team-solve-finalize"))}
-                :else {:go :work :by (if (:guidance d) "supervisor" "fallback")
+                :else {:go :work :by (cond (:person d) "person" (:guidance d) "supervisor" :else "fallback")
                        :task (str (str/trim (prompt/render "team-solve-switch"
                                                            {:why why
                                                             :attempts (:attempts l)}))
-                                  (when-let [g (:guidance d)] (str "\n\nThe supervisor says: " g)))})]
+                                  (when-let [g (:guidance d)] (str "\n\nThe supervisor says: " g))
+                                  (when-let [g (:person d)] (str "\n\nThe person who asked for this says: " g)))})]
       (save-ledger! ctx (cond-> {:unsticks n :stall 0 :task (or (:task out) (:task l))}
                           (:final? out) (assoc :final true)
                           (:stopped out) (assoc :stopped (:stopped out))))
