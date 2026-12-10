@@ -95,3 +95,23 @@
             (try (is (= {:dir nil} (wt/isolated plain "r" "W" (fn [d] {:dir d}) (constantly true))))
                  (finally (rm-rf plain)))))
         (finally (rm-rf root))))))
+
+(deftest a-worktree-git-made-but-reported-failing-is-still-removed
+  ;; `git worktree add` can register the checkout and still not report
+  ;; success — a nonzero exit after the checkout, or the 60 s timeout on a
+  ;; loaded runner. The owner then works in place, and nothing removed the
+  ;; registered worktree: the team test's `git worktree list` found it, on CI.
+  (if-not (proc/available? "git")
+    (is true "no git here")
+    (let [root (repo)
+          create wt/create!]
+      (try
+        (with-redefs [wt/create! (fn [r b d] (create r b d) nil)]
+          (let [seen (atom ::unset)
+                r (wt/isolated root "run/2" "W0" (fn [dir] (reset! seen dir) {:status :done}) (constantly true))]
+            (is (nil? @seen) "the owner works in place")
+            (is (= :done (:status r)))))
+        (is (= 1 (count (remove str/blank? (str/split-lines (:out (sh root "git" "worktree" "list"))))))
+            "the half-made worktree is gone from git's record")
+        (is (not (.exists (io/file (wt/dir-for "run/2" "W0")))) "and from disk")
+        (finally (rm-rf root) (rm-rf (wt/dir-for "run/2" "W0")))))))
