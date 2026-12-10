@@ -43,9 +43,8 @@
   nil when git refuses."
   [root baseline dir]
   (when (and root baseline)
-    (some-> (git root "worktree" "add" "--detach" "--force" (str dir) (str baseline))
-            ok-out
-            (do (str dir)))))
+    (when (ok-out (git root "worktree" "add" "--detach" "--force" (str dir) (str baseline)))
+      (str dir))))
 
 (defn patch
   "What the owner in worktree `dir` changed since `baseline`, as a binary
@@ -119,8 +118,15 @@
   ;; left a checkout behind (the team test, intermittently, on CI).
   (let [dir (dir-for run-id owner)
         [base made] (locking tree-lock
-                      (let [b (gitdiff/baseline root)]
-                        [b (when b (create! root b dir))]))]
+                      (let [b (gitdiff/baseline root)
+                            m (when b (create! root b dir))]
+                        ;; git can register the checkout and still not report
+                        ;; success (an exit after the checkout, the timeout on
+                        ;; a loaded runner). The owner then works in place, and
+                        ;; the half-made worktree stayed in `git worktree
+                        ;; list` (the team test, on CI).
+                        (when (and b (not m)) (remove! root dir))
+                        [b m]))]
     (if-not made
       (run! nil)
       (try
